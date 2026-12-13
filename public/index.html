@@ -150,13 +150,11 @@
 
             <div id="player-ui">
                 <button class="play-btn" id="play-btn">▶</button>
-                <div class="timeline" id="timeline">
-                    <div class="timeline-progress" id="timeline-progress"></div>
-                </div>
+                <input type="range" id="timeline" min="0" max="100" step="0.01" value="0" style="flex-grow:1">
             </div>
 
             <button class="btn btn-download" id="download-btn" style="display: none;">
-                ⬇️ Download Audio (.wav)
+                ⬇️ Download Audio
             </button>
         </div>
     </div>
@@ -309,7 +307,7 @@
         const genText = document.getElementById('gen-text');
         const playerUi = document.getElementById('player-ui');
         const playBtn = document.getElementById('play-btn');
-        const timelineProgress = document.getElementById('timeline-progress');
+        
         const timeline = document.getElementById('timeline');
         const audioElement = document.getElementById('audio-element');
         const downloadBtn = document.getElementById('download-btn');
@@ -337,89 +335,210 @@
             return new Blob([view], { type: 'audio/wav' });
         }
 
+        let lastKey = null, captions = [], curBlob = null, curExt = 'wav', curSrt = '';
+        const capBox = document.createElement('div');
+        capBox.style.cssText = 'min-height:48px;text-align:center;font-weight:800;font-size:18px;padding:8px';
+        playerUi.parentNode.insertBefore(capBox, playerUi);
+        const srtBtn = document.createElement('button');
+        srtBtn.className = 'btn btn-download';
+        srtBtn.style.cssText = 'display:none;background:#8b5cf6';
+        srtBtn.textContent = '⬇️ Download Captions (.srt)';
+        downloadBtn.after(srtBtn);
+
+        const srtTime = (s) => { const ms = Math.round(s * 1000), p = (n, l) => String(n).padStart(l, '0');
+            return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
+
+        function buildCaptions(text, dur) {
+            const chunks = []; let cur = [];
+            text.split(/\s+/).filter(Boolean).forEach(w => {
+                cur.push(w);
+                if (cur.length >= 4 || /[.!?,;:]$/.test(w)) { chunks.push(cur.join(' ')); cur = []; }
+            });
+            if (cur.length) chunks.push(cur.join(' '));
+            const total = chunks.reduce((a, c) => a + c.length, 0);
+            let t = 0;
+            return chunks.map(c => { const d = dur * c.length / total; const o = { text: c, start: t, end: t + d }; t += d; return o; });
+        }
+
+        function toBlob(buf, ct) {
+            const b = new Uint8Array(buf.slice(0, 4));
+            const str = String.fromCharCode(...b);
+            if (str === 'RIFF') { curExt = 'wav'; return new Blob([buf], { type: 'audio/wav' }); }
+            if (str.startsWith('ID3') || b[0] === 0xFF) { curExt = 'mp3'; return new Blob([buf], { type: 'audio/mpeg' }); }
+            if (ct && ct.includes('audio/') && !ct.includes('pcm') && !ct.includes('L16')) { curExt = 'wav'; return new Blob([buf], { type: ct }); }
+            curExt = 'wav';
+            return pcmToWav(buf);
+        }
+
+        function showPlayer() {
+            playerUi.classList.add('active');
+            downloadBtn.style.display = 'flex';
+            srtBtn.style.display = 'flex';
+        }
+
+        let lastKey = null, captions = [], curBlob = null, curExt = 'wav', curSrt = '';
+        const capBox = document.createElement('div');
+        capBox.style.cssText = 'min-height:48px;text-align:center;font-weight:800;font-size:18px;padding:8px';
+        playerUi.parentNode.insertBefore(capBox, playerUi);
+        const srtBtn = document.createElement('button');
+        srtBtn.className = 'btn btn-download';
+        srtBtn.style.cssText = 'display:none;background:#8b5cf6';
+        srtBtn.textContent = '⬇️ Download Captions (.srt)';
+        downloadBtn.after(srtBtn);
+
+        const srtTime = (s) => { const ms = Math.round(s * 1000), p = (n, l) => String(n).padStart(l, '0');
+            return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
+
+        function buildCaptions(text, dur) {
+            const chunks = []; let cur = [];
+            text.split(/\s+/).filter(Boolean).forEach(w => {
+                cur.push(w);
+                if (cur.length >= 4 || /[.!?,;:]$/.test(w)) { chunks.push(cur.join(' ')); cur = []; }
+            });
+            if (cur.length) chunks.push(cur.join(' '));
+            const total = chunks.reduce((a, c) => a + c.length, 0);
+            let t = 0;
+            return chunks.map(c => { const d = dur * c.length / total; const o = { text: c, start: t, end: t + d }; t += d; return o; });
+        }
+
+        function toBlob(buf, ct) {
+            const b = new Uint8Array(buf.slice(0, 4));
+            const str = String.fromCharCode(...b);
+            if (str === 'RIFF') { curExt = 'wav'; return new Blob([buf], { type: 'audio/wav' }); }
+            if (str.startsWith('ID3') || b[0] === 0xFF) { curExt = 'mp3'; return new Blob([buf], { type: 'audio/mpeg' }); }
+            if (ct && ct.includes('audio/') && !ct.includes('pcm') && !ct.includes('L16')) { curExt = 'wav'; return new Blob([buf], { type: ct }); }
+            curExt = 'wav';
+            return pcmToWav(buf);
+        }
+
+        function showPlayer() {
+            playerUi.classList.add('active');
+            downloadBtn.style.display = 'flex';
+            srtBtn.style.display = 'flex';
+        }
+
+        let lastKey = null, captions = [], curBlob = null, curExt = 'wav', curSrt = '';
+        const capBox = document.createElement('div');
+        capBox.style.cssText = 'min-height:48px;text-align:center;font-weight:800;font-size:18px;padding:8px';
+        playerUi.parentNode.insertBefore(capBox, playerUi);
+        const srtBtn = document.createElement('button');
+        srtBtn.className = 'btn btn-download';
+        srtBtn.style.cssText = 'display:none;background:#8b5cf6';
+        srtBtn.textContent = '⬇️ Download Captions (.srt)';
+        downloadBtn.after(srtBtn);
+
+        const srtTime = (s) => { const ms = Math.round(s * 1000), p = (n, l) => String(n).padStart(l, '0');
+            return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
+
+        function buildCaptions(text, dur) {
+            const chunks = []; let cur = [];
+            text.split(/\s+/).filter(Boolean).forEach(w => {
+                cur.push(w);
+                if (cur.length >= 4 || /[.!?,;:]$/.test(w)) { chunks.push(cur.join(' ')); cur = []; }
+            });
+            if (cur.length) chunks.push(cur.join(' '));
+            const total = chunks.reduce((a, c) => a + c.length, 0);
+            let t = 0;
+            return chunks.map(c => { const d = dur * c.length / total; const o = { text: c, start: t, end: t + d }; t += d; return o; });
+        }
+
+        function toBlob(buf, ct) {
+            const b = new Uint8Array(buf.slice(0, 4));
+            const str = String.fromCharCode(...b);
+            if (str === 'RIFF') { curExt = 'wav'; return new Blob([buf], { type: 'audio/wav' }); }
+            if (str.startsWith('ID3') || b[0] === 0xFF) { curExt = 'mp3'; return new Blob([buf], { type: 'audio/mpeg' }); }
+            if (ct && ct.includes('audio/') && !ct.includes('pcm') && !ct.includes('L16')) { curExt = 'wav'; return new Blob([buf], { type: ct }); }
+            curExt = 'wav';
+            return pcmToWav(buf);
+        }
+
+        function showPlayer() {
+            playerUi.classList.add('active');
+            downloadBtn.style.display = 'flex';
+            srtBtn.style.display = 'flex';
+        }
+
         generateBtn.addEventListener('click', async () => {
             const text = document.getElementById('transcript').value.trim();
             if (!text) return alert("Please enter a script.");
             const speed = parseFloat(pitchInput.value);
+            const key = text + '|' + speed;
+
+            if (curBlob && key === lastKey) { showPlayer(); return; }
 
             generateBtn.disabled = true;
             genSpinner.style.display = 'inline-block';
             genText.innerText = 'Generating...';
             playerUi.classList.remove('active');
             downloadBtn.style.display = 'none';
+            srtBtn.style.display = 'none';
+            audioElement.pause();
 
             try {
-                const res = await fetch('https://api.speko.dev/v1/synthesize', {
+                const res = await fetch('/api/speko/synthesize', {
                     method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${SPEKO_KEY}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        text: text,
-                        intent: { language: "en-US" },
-                        voice: "google:Puck",
-                        speed: speed
-                    })
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text, intent: { language: "en-US" }, voice: "google:Puck", speed: speed })
                 });
+                if (!res.ok) throw new Error('Speko ' + res.status + ': ' + (await res.text()).slice(0, 200));
 
-                if (!res.ok) throw new Error("Speko API failed. Check your API key or quota.");
-
-                const contentType = res.headers.get('content-type');
-                const arrayBuffer = await res.arrayBuffer();
-                
-                let finalBlob;
-                if (contentType && (contentType.includes('wav') || contentType.includes('mpeg') || contentType.includes('mp4'))) {
-                    finalBlob = new Blob([arrayBuffer], { type: contentType });
+                const ct = res.headers.get('content-type') || '';
+                let buf;
+                if (ct.includes('json')) {
+                    const j = await res.json();
+                    const b64 = j.audio || j.audio_base64 || j.data || (j.output && j.output.audio);
+                    const url = j.url || j.audio_url;
+                    if (b64) {
+                        const bin = atob(b64), u = new Uint8Array(bin.length);
+                        for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+                        buf = u.buffer;
+                    } else if (url) {
+                        buf = await (await fetch(url)).arrayBuffer();
+                    } else throw new Error('No audio in response: ' + JSON.stringify(j).slice(0, 200));
                 } else {
-                    finalBlob = pcmToWav(arrayBuffer);
+                    buf = await res.arrayBuffer();
                 }
 
+                curBlob = toBlob(buf, ct);
                 if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
-                currentAudioUrl = URL.createObjectURL(finalBlob);
-                
+                currentAudioUrl = URL.createObjectURL(curBlob);
                 audioElement.src = currentAudioUrl;
-                playerUi.classList.add('active');
-                downloadBtn.style.display = 'flex';
-                genText.innerText = 'Regenerate Voice';
+                await new Promise((ok, no) => { audioElement.onloadedmetadata = ok; audioElement.onerror = () => no(new Error('Audio could not be decoded')); });
 
-            } catch (err) {
-                alert("Error: " + err.message);
+                const dur = audioElement.duration;
+                captions = buildCaptions(text, dur);
+                curSrt = captions.map((c, n) => (n + 1) + '\n' + srtTime(c.start) + ' --> ' + srtTime(c.end) + '\n' + c.text + '\n').join('\n');
+                timeline.max = dur;
+                timeline.value = 0;
+                capBox.textContent = captions[0] ? captions[0].text : '';
+                playBtn.textContent = '▶';
+                lastKey = key;
                 genText.innerText = 'Generate Voice';
+                showPlayer();
+            } catch (e) {
+                alert('Failed: ' + e.message);
             } finally {
                 generateBtn.disabled = false;
                 genSpinner.style.display = 'none';
+                genText.innerText = 'Generate Voice';
             }
         });
 
-        playBtn.addEventListener('click', () => {
-            if (audioElement.paused) { audioElement.play(); playBtn.innerText = '❚❚'; }
-            else { audioElement.pause(); playBtn.innerText = '▶'; }
-        });
-
+        playBtn.addEventListener('click', () => { audioElement.paused ? audioElement.play() : audioElement.pause(); });
+        audioElement.addEventListener('play', () => playBtn.textContent = '❚❚');
+        audioElement.addEventListener('pause', () => playBtn.textContent = '▶');
+        audioElement.addEventListener('ended', () => playBtn.textContent = '▶');
         audioElement.addEventListener('timeupdate', () => {
-            if (audioElement.duration) {
-                timelineProgress.style.width = (audioElement.currentTime / audioElement.duration) * 100 + '%';
-            }
+            const t = audioElement.currentTime;
+            timeline.value = t;
+            const c = captions.find(x => t >= x.start && t < x.end);
+            if (c) capBox.textContent = c.text;
         });
+        timeline.addEventListener('input', () => { audioElement.currentTime = parseFloat(timeline.value); });
 
-        audioElement.addEventListener('ended', () => { playBtn.innerText = '▶'; timelineProgress.style.width = '0%'; });
-        
-        timeline.addEventListener('click', (e) => {
-            const rect = timeline.getBoundingClientRect();
-            const pos = (e.clientX - rect.left) / rect.width;
-            if (audioElement.duration) audioElement.currentTime = pos * audioElement.duration;
-        });
-
-        downloadBtn.addEventListener('click', () => {
-            if (!currentAudioUrl) return;
-            const a = document.createElement('a');
-            a.href = currentAudioUrl;
-            a.download = `speko_voice_${Date.now()}.wav`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-        });
+        const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
+        downloadBtn.addEventListener('click', () => curBlob && save(curBlob, 'voiceover.' + curExt));
+        srtBtn.addEventListener('click', () => curSrt && save(new Blob([curSrt], { type: 'text/plain' }), 'captions.srt'));
     </script>
 </body>
 </html>

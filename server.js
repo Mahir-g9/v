@@ -3,15 +3,14 @@ import cors from "cors";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SPEKO_BASE = process.env.SPEKO_BASE || "https://api.speko.dev";
+const SPEKO_BASE = process.env.SPEKO_BASE || "https://router.speko.dev/v1";
 const KEY = process.env.SPEKO_API_KEY || "";
 
 app.use(cors());
 
 app.all("/api/speko/*", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
   const target = SPEKO_BASE + req.originalUrl.replace(/^\/api\/speko/, "");
-  const headers = { ...req.headers };
-  ["host", "content-length", "origin", "referer", "accept-encoding"].forEach(h => delete headers[h]);
+  const headers = { "content-type": req.headers["content-type"] || "application/json" };
   if (KEY) headers.authorization = `Bearer ${KEY}`;
 
   try {
