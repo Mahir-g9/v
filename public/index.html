@@ -274,8 +274,8 @@
         // --- START RECORDING ---
         document.getElementById('start-btn').addEventListener('click', async () => {
             const htmlContent = document.getElementById('html-input').value;
-            const blob = new Blob([htmlContent], { type: 'text/html' });
-            document.getElementById('iframe-container').src = URL.createObjectURL(blob);
+            const frame = document.getElementById('iframe-container');
+            frame.removeAttribute('src');
 
             document.getElementById('setup-screen').classList.add('hidden');
             document.getElementById('record-screen').classList.remove('hidden');
@@ -284,6 +284,17 @@
             try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch(e){}
             try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
 
+            const cd = document.createElement('div');
+            cd.style.cssText = 'position:absolute;inset:0;z-index:65;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:40vw;font-weight:800;pointer-events:none';
+            document.getElementById('record-screen').appendChild(cd);
+            for (let n = 5; n >= 1; n--) {
+                cd.textContent = n;
+                await new Promise(r => setTimeout(r, 1000));
+            }
+            cd.remove();
+
+            const blob = new Blob([htmlContent], { type: 'text/html' });
+            frame.src = URL.createObjectURL(blob);
             isPlaying = true;
             startTime = performance.now();
         });
