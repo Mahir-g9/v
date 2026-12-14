@@ -3,7 +3,7 @@ import cors from "cors";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SPEKO_BASE = process.env.SPEKO_BASE || "https://router.speko.dev/v1";
+const SPEKO_BASE = (process.env.SPEKO_BASE || "https://api.speko.dev/v1").replace(/^https?:\/\/router\.speko\.dev(?:\/v1)?\/?$/i, "https://api.speko.dev/v1").replace(/\/+$/, "");
 const KEY = process.env.SPEKO_API_KEY || "";
 
 app.use(cors());

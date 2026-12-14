@@ -82,7 +82,7 @@ $("search").oninput = renderList;
 
 (async () => {
   try {
-    const r = await fetch("/api/speko/voices");
+    const r = await fetch("/api/speko/tts/voices");
     if (!r.ok) return;
     const j = await r.json();
     const arr = Array.isArray(j) ? j : (j.voices || j.data || []);
