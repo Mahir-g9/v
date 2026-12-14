@@ -11,6 +11,9 @@ app.use(cors());
 app.all("/api/speko/*", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
   const target = SPEKO_BASE + req.originalUrl.replace(/^\/api\/speko/, "");
   const headers = { "content-type": req.headers["content-type"] || "application/json" };
+  for (const name of ["x-speko-intent", "x-speko-constraints", "x-speko-stt-options"]) {
+    if (req.headers[name]) headers[name] = req.headers[name];
+  }
   if (KEY) headers.authorization = `Bearer ${KEY}`;
 
   try {

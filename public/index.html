@@ -108,11 +108,34 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   #settings input[type=number]{width:90px}
 }
 
+
+/* Workspace navigation */
+.workspaceTabs{display:flex;gap:9px;width:100%}
+.workspaceTab{flex:1;min-width:0;padding:13px 7px;border:0;border-radius:12px;font-size:14px;font-weight:650;cursor:pointer;background:#111;color:#fff}
+.workspaceTab.active{background:#fff;color:#111}
+:root[data-theme="light"] .workspaceTab{background:#fff;color:#111}
+:root[data-theme="light"] .workspaceTab.active{background:#111;color:#fff}
+.workspaceView{display:none;flex-direction:column;gap:16px;width:100%;min-width:0}
+.workspaceView.active{display:flex}
+#transcriberView h2{margin:5px 0}
+.uploadBox{display:flex;flex-direction:column;gap:13px;padding:17px;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.uploadBox input{width:100%;min-width:0;color:var(--text);font-size:14px}
+#transcribeStatus{font-size:13px;line-height:1.5;color:var(--muted);overflow-wrap:anywhere}
+.transcriptPanel{height:380px;max-height:55vh;min-height:220px;display:flex;flex-direction:column;overflow:hidden;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+#copyTranscript{margin:12px 12px 0;width:calc(100% - 24px);flex-shrink:0}
+#transcriptOutput{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:14px;color:var(--text);font:13px/1.8 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#transcribeBtn{margin-top:2px}
+
 </style>
 </head>
 <body>
 <div class="box">
   <button id="themeBtn" type="button">Appearance: System</button>
+  <nav class="workspaceTabs" aria-label="Workspace navigation">
+    <button type="button" class="workspaceTab active" id="generatorTab">Voice Generator</button>
+    <button type="button" class="workspaceTab" id="transcriberTab">Voice Transcripter</button>
+  </nav>
+  <section id="generatorView" class="workspaceView active">
   <h2>AI Voice Generator</h2>
   <textarea id="txt" placeholder="Type or paste your transcript..."></textarea>
   <button class="btn alt" id="autoPasteBtn">Add Auto Pasting</button>
@@ -152,6 +175,26 @@ style="width:100%;padding:14px;border-radius:14px;background:#111827;color:white
     <button id="saveSettings">Save Settings</button>
   </div>
   <button class="btn" id="recordVideo">Record the Video</button>
+
+  </section>
+  <section id="transcriberView" class="workspaceView">
+    <h2>Voice Transcripter</h2>
+
+    <div class="uploadBox">
+      <strong>Input: Upload an audio file</strong>
+      <input id="audioUpload" type="file" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm">
+      <button class="btn" id="transcribeBtn">Transcribe Audio</button>
+      <div id="transcribeStatus">Choose an audio file to get word-level timestamps.</div>
+    </div>
+
+    <div>
+      <strong>Output: Transcript timing</strong>
+      <div class="transcriptPanel">
+        <button class="btn alt" id="copyTranscript" disabled>Copy Transcript</button>
+        <pre id="transcriptOutput">Your transcript will appear here.</pre>
+      </div>
+    </div>
+  </section>
 </div>
 
 <div id="panel">
@@ -224,6 +267,198 @@ themeButton.addEventListener("click", () => {
   ];
   localStorage.setItem("voice-theme", themeChoice);
   applyTheme();
+
+
+// Workspace navigation
+function switchWorkspace(name) {
+  const generator = name === "generator";
+  $("generatorView").classList.toggle("active", generator);
+  $("transcriberView").classList.toggle("active", !generator);
+  $("generatorTab").classList.toggle("active", generator);
+  $("transcriberTab").classList.toggle("active", !generator);
+}
+
+$("generatorTab").onclick = () => switchWorkspace("generator");
+$("transcriberTab").onclick = () => switchWorkspace("transcriber");
+
+// Word-level transcription
+function formatTimestamp(ms) {
+  ms = Math.max(0, Math.round(ms));
+  const minutes = Math.floor(ms / 60000);
+  const seconds = Math.floor((ms % 60000) / 1000);
+  const milliseconds = ms % 1000;
+
+  return String(minutes).padStart(2,"0") + ":" +
+    String(seconds).padStart(2,"0") + ":" +
+    String(milliseconds).padStart(3,"0");
+}
+
+function extractWords(value) {
+  if (!value || typeof value !== "object") return null;
+
+  if (Array.isArray(value.words) && value.words.length) {
+    return value.words;
+  }
+
+  for (const key of Object.keys(value)) {
+    const result = extractWords(value[key]);
+    if (result) return result;
+  }
+
+  return null;
+}
+
+function extractText(value) {
+  if (!value || typeof value !== "object") return "";
+  if (typeof value.text === "string") return value.text;
+
+  for (const key of Object.keys(value)) {
+    const result = extractText(value[key]);
+    if (result) return result;
+  }
+
+  return "";
+}
+
+function parseTranscription(raw) {
+  try {
+    const json = JSON.parse(raw);
+    return { words: extractWords(json), text: extractText(json) };
+  } catch(e) {}
+
+  const events = [];
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.startsWith("data:")) continue;
+
+    const data = line.slice(5).trim();
+    if (!data || data === "[DONE]") continue;
+
+    try {
+      events.push(JSON.parse(data));
+    } catch(e) {}
+  }
+
+  let words = null;
+  let text = "";
+
+  for (const event of events) {
+    words = words || extractWords(event);
+    text = text || extractText(event);
+  }
+
+  return { words, text };
+}
+
+$("transcribeBtn").onclick = async () => {
+  const file = $("audioUpload").files[0];
+
+  if (!file) {
+    alert("Please select an audio file first.");
+    return;
+  }
+
+  const button = $("transcribeBtn");
+  const status = $("transcribeStatus");
+  const output = $("transcriptOutput");
+  const copy = $("copyTranscript");
+
+  button.disabled = true;
+  button.textContent = "Transcribing...";
+  copy.disabled = true;
+  output.textContent = "";
+  status.textContent = "Uploading audio and detecting individual word timings...";
+
+  try {
+    const response = await fetch("/api/speko/transcribe", {
+      method: "POST",
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        "X-Speko-Intent": JSON.stringify({
+          language: "en-US",
+          region: "global"
+        }),
+        "X-Speko-Stt-Options": JSON.stringify({
+          workload: "transcription",
+          wordTimestamps: true
+        }),
+        "X-Speko-Constraints": JSON.stringify({
+          allowedProviders: {
+            stt: ["gemini:gemini-3.5-transcribe"]
+          }
+        })
+      },
+      body: file
+    });
+
+    const raw = await response.text();
+
+    if (!response.ok) {
+      throw new Error("Speko " + response.status + ": " + raw.slice(0,400));
+    }
+
+    const result = parseTranscription(raw);
+    const words = result.words;
+
+    if (!words || !words.length) {
+      output.textContent = result.text || "No transcript returned.";
+      throw new Error("No word-level timestamps were returned by the API.");
+    }
+
+    const lines = words.map(word => {
+      const start = word.start_ms != null
+        ? Number(word.start_ms)
+        : Number(word.start) * 1000;
+
+      const end = word.end_ms != null
+        ? Number(word.end_ms)
+        : Number(word.end) * 1000;
+
+      if (!Number.isFinite(start) || !Number.isFinite(end)) {
+        throw new Error("Invalid timestamp returned for a word.");
+      }
+
+      return '"' + word.text + '" : ' +
+        formatTimestamp(start) + " → " + formatTimestamp(end);
+    });
+
+    output.textContent = lines.join("\n");
+    output.scrollTop = 0;
+    copy.disabled = false;
+    status.textContent = "Completed · " + words.length + " words · " +
+      (result.text ? "Transcript detected" : "Word timings detected");
+
+  } catch(error) {
+    status.textContent = "Transcription failed: " + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Transcribe Audio";
+  }
+};
+
+$("copyTranscript").onclick = async () => {
+  const text = $("transcriptOutput").textContent;
+  const button = $("copyTranscript");
+
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch(e) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    document.body.appendChild(area);
+    area.select();
+    const success = document.execCommand("copy");
+    area.remove();
+
+    if (!success) {
+      alert("Could not copy transcript.");
+      return;
+    }
+  }
+
+  button.textContent = "Copied!";
+  setTimeout(() => button.textContent = "Copy Transcript", 1500);
+};
+
 });
 
 themeMedia.addEventListener("change", () => {
