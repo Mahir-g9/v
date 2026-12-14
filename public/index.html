@@ -50,7 +50,10 @@ textarea{height:170px;resize:none}
     <input type="range" id="seek" min="0" max="100" step="0.01" value="0">
     <span id="time">0:00 / 0:00</span>
   </div>
-  <button class="btn green" id="dl" style="display:none">Download MP3</button>
+  <input id="fileName" type="text"
+placeholder="Enter download filename"
+value="voice"
+style="width:100%;padding:14px;border-radius:14px;background:#111827;color:white;border:1px solid #475569;font-size:16px">\n  <button class="btn green" id="dl" style="display:none">Download MP3</button>
   <button id="settingsBtn">⚙ Settings</button>
   <div id="settings">
     <h3>Audio Settings</h3>
@@ -84,7 +87,38 @@ textarea{height:170px;resize:none}
 </div>
 <audio id="aud"></audio>
 
-<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js">
+const fileNameInput = $("fileName");
+
+fileNameInput.value =
+  localStorage.getItem("mahir-voice-filename") || "voice";
+
+fileNameInput.addEventListener("input", () => {
+  localStorage.setItem("mahir-voice-filename", fileNameInput.value);
+});
+
+$("dl").onclick = () => {
+  const exportBlob =
+    typeof downloadBlob !== "undefined" && downloadBlob
+      ? downloadBlob : blob;
+
+  if (!exportBlob) return alert("Generate audio first.");
+
+  const name = fileNameInput.value.trim()
+    .replace(/\.mp3$/i, "")
+    .replace(/[\\/:*?"<>|\x00-\x1f]/g, "_")
+    .trim() || "voice";
+
+  const a = document.createElement("a");
+  const u = URL.createObjectURL(exportBlob);
+  a.href = u;
+  a.download = name + ".mp3";
+  a.click();
+
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
+};
+
+</script>
 <script>
 const FALLBACK = ["Puck","Kore","Charon","Zephyr","Fenrir","Leda","Aoede","Orus","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"].map(n => ({ id: "google:" + n, name: n, sub: "google" }));
 let voices = FALLBACK.slice();
