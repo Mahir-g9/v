@@ -37,6 +37,77 @@ textarea:focus,input[type=text]:focus{border-color:var(--muted)}
 button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
 @media(min-width:600px){body{padding-top:45px}.box{gap:18px}}
 
+
+/* polished settings UI */
+#settings{
+  display:none;
+  width:100%;
+  flex-direction:column;
+  gap:16px;
+  padding:18px;
+  background:var(--surface);
+  color:var(--text);
+  border:1px solid var(--border);
+  border-radius:16px;
+}
+#settings.on{display:flex}
+#settings h3{font-size:20px;font-weight:700;letter-spacing:-.4px}
+#settings .setting{display:flex;flex-direction:column;gap:9px}
+#settings .settingHead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#settings label{font-size:15px;color:var(--text)}
+#settings input[type=number]{
+  width:105px;
+  padding:9px 11px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--bg);
+  color:var(--text);
+  font-size:15px;
+}
+#settings input[type=range]{
+  width:100%;
+  margin:3px 0;
+  accent-color:var(--text);
+}
+#settings input[type=checkbox]{
+  width:19px;height:19px;
+  accent-color:var(--text);
+}
+#settings>label{display:flex;align-items:center;gap:10px}
+#settingsBtn{
+  width:100%;
+  padding:13px 16px;
+  border:1px solid var(--border);
+  border-radius:12px;
+  background:var(--surface);
+  color:var(--text);
+  font-size:15px;
+  font-weight:650;
+  cursor:pointer;
+}
+#saveSettings{
+  width:100%;
+  padding:13px;
+  border:1px solid var(--accent);
+  border-radius:11px;
+  background:var(--accent);
+  color:var(--accent-text);
+  font-size:15px;
+  font-weight:650;
+  cursor:pointer;
+}
+#fileName{
+  background:var(--surface)!important;
+  color:var(--text)!important;
+  border:1px solid var(--border)!important;
+  border-radius:12px!important;
+}
+#recordVideo{margin-top:2px}
+@media(max-width:380px){
+  #settings{padding:14px}
+  #settings input[type=number]{width:90px}
+}
+
 </style>
 </head>
 <body>
@@ -55,7 +126,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   <input id="fileName" type="text"
 placeholder="Enter download filename"
 value="voice"
-style="width:100%;padding:14px;border-radius:14px;background:#111827;color:white;border:1px solid #475569;font-size:16px">\n  <button class="btn green" id="dl" style="display:none">Download MP3</button>
+style="width:100%;padding:14px;border-radius:14px;background:#111827;color:white;border:1px solid #475569;font-size:16px">
+  <button class="btn green" id="dl" style="display:none">Download MP3</button>
   <button id="settingsBtn">⚙ Settings</button>
   <div id="settings">
     <h3>Audio Settings</h3>
