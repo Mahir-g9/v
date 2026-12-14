@@ -267,7 +267,7 @@ themeButton.addEventListener("click", () => {
   ];
   localStorage.setItem("voice-theme", themeChoice);
   applyTheme();
-
+});
 
 // Workspace navigation
 function switchWorkspace(name) {
@@ -458,8 +458,6 @@ $("copyTranscript").onclick = async () => {
   button.textContent = "Copied!";
   setTimeout(() => button.textContent = "Copy Transcript", 1500);
 };
-
-});
 
 themeMedia.addEventListener("change", () => {
   if (themeChoice === "system") applyTheme();
