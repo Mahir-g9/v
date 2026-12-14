@@ -27,6 +27,16 @@ textarea{height:170px;resize:none}
 .v{background:#1e293b;border:2px solid #334155;border-radius:18px;padding:14px;font-weight:700;cursor:pointer;display:flex;justify-content:space-between}
 .v small{color:#94a3b8;font-weight:400}
 .v.sel{border-color:#3b82f6}
+
+#settingsBtn{background:#334155;color:white;border:1px solid #475569;border-radius:18px;padding:13px;font-weight:700}
+#settings{display:none;background:#1e293b;border:2px solid #334155;border-radius:20px;padding:18px;gap:16px}
+#settings.on{display:flex;flex-direction:column}
+.setting{display:flex;flex-direction:column;gap:9px}
+.settingHead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.setting input[type=range]{width:100%;accent-color:#3b82f6}
+.setting input[type=number]{width:90px;background:#0f172a;color:white;border:1px solid #475569;border-radius:10px;padding:9px;font-size:16px}
+#saveSettings{background:#10b981;color:white;border:0;border-radius:15px;padding:13px;font-weight:800}
+#recordVideo{background:#dc2626;color:white;border:0;border-radius:25px;padding:15px;font-size:16px;font-weight:800}
 </style>
 </head>
 <body>
@@ -40,7 +50,31 @@ textarea{height:170px;resize:none}
     <input type="range" id="seek" min="0" max="100" step="0.01" value="0">
     <span id="time">0:00 / 0:00</span>
   </div>
-  <button class="btn green" id="dl" style="display:none">Download Audio</button>
+  <button class="btn green" id="dl" style="display:none">Download MP3</button>
+  <button id="settingsBtn">⚙ Settings</button>
+  <div id="settings">
+    <h3>Audio Settings</h3>
+    <div class="setting">
+      <div class="settingHead">
+        <label>Speed</label>
+        <input id="speedNumber" type="number" min="0.5" max="10" step="0.1" value="1">
+      </div>
+      <input id="speedRange" type="range" min="0.5" max="10" step="0.1" value="1">
+    </div>
+    <div class="setting">
+      <div class="settingHead">
+        <label>Pitch</label>
+        <input id="pitchNumber" type="number" min="0.5" max="10" step="0.1" value="1">
+      </div>
+      <input id="pitchRange" type="range" min="0.5" max="10" step="0.1" value="1">
+    </div>
+    <label style="display:flex;align-items:center;gap:10px">
+      <input type="checkbox" id="linked">
+      Link speed and pitch
+    </label>
+    <button id="saveSettings">Save Settings</button>
+  </div>
+  <button class="btn" id="recordVideo">Record the Video</button>
 </div>
 
 <div id="panel">
@@ -50,11 +84,12 @@ textarea{height:170px;resize:none}
 </div>
 <audio id="aud"></audio>
 
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script>
 <script>
 const FALLBACK = ["Puck","Kore","Charon","Zephyr","Fenrir","Leda","Aoede","Orus","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"].map(n => ({ id: "google:" + n, name: n, sub: "google" }));
 let voices = FALLBACK.slice();
 let sel = voices[0];
-let blob = null, url = null, lastKey = null, ext = "wav";
+let blob = null, url = null, lastKey = null, ext = "mp3", downloadBlob = null;
 
 const $ = id => document.getElementById(id);
 const aud = $("aud"), play = $("play"), seek = $("seek"), time = $("time");
@@ -120,10 +155,189 @@ function pcmToWav(pcm, rate = 24000){
   return new Blob([buf], { type: "audio/wav" });
 }
 
+
+const SETTINGS_KEY = "mahir-voice-settings-v1";
+const TEXT_KEY = "mahir-voice-transcript-v1";
+
+let settings = {speed:1, pitch:1, linked:false};
+
+function clamp(v) {
+  return Math.round(Math.max(0.5, Math.min(10, Number(v) || 1))*10)/10;
+}
+
+function saveSettings() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+function invalidateAudio() {
+  lastKey = null;
+  downloadBlob = null;
+  $("dl").style.display = "none";
+}
+
+function updateSettingsUI() {
+  $("speedRange").value = settings.speed;
+  $("speedNumber").value = settings.speed;
+  $("pitchRange").value = settings.pitch;
+  $("pitchNumber").value = settings.pitch;
+  $("linked").checked = settings.linked;
+}
+
+function changeSetting(type, value) {
+  settings[type] = clamp(value);
+  if (settings.linked) {
+    settings[type === "speed" ? "pitch" : "speed"] = settings[type];
+  }
+  updateSettingsUI();
+  saveSettings();
+  invalidateAudio();
+}
+
+try {
+  const old = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+  settings.speed = clamp(old.speed ?? 1);
+  settings.pitch = clamp(old.pitch ?? 1);
+  settings.linked = !!old.linked;
+} catch(e) {}
+
+$("txt").value = localStorage.getItem(TEXT_KEY) || "";
+
+$("txt").addEventListener("input", () => {
+  localStorage.setItem(TEXT_KEY, $("txt").value);
+  invalidateAudio();
+});
+
+$("settingsBtn").onclick = () => $("settings").classList.toggle("on");
+
+["speed","pitch"].forEach(type => {
+  $(type+"Range").addEventListener("input", e => changeSetting(type,e.target.value));
+  $(type+"Number").addEventListener("change", e => changeSetting(type,e.target.value));
+});
+
+$("linked").addEventListener("change", () => {
+  settings.linked = $("linked").checked;
+  if (settings.linked) settings.pitch = settings.speed;
+  updateSettingsUI();
+  saveSettings();
+  invalidateAudio();
+});
+
+$("saveSettings").onclick = () => {
+  saveSettings();
+  localStorage.setItem(TEXT_KEY,$("txt").value);
+  alert("Settings and transcript saved!");
+};
+
+$("recordVideo").onclick = () => {
+  window.open("https://video-mp4.page.gd/?i=1","_blank","noopener");
+};
+
+updateSettingsUI();
+
+async function processAudio(original) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const ctx = new AC();
+  try {
+    const input = await ctx.decodeAudioData(original.slice(0));
+    const speed = settings.speed;
+    const pitch = settings.pitch;
+
+    const effectiveRate = speed * pitch;
+    const length = Math.ceil(input.length / effectiveRate);
+
+    const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const offline = new Offline(input.numberOfChannels, length, input.sampleRate);
+
+    const source = offline.createBufferSource();
+    source.buffer = input;
+    source.playbackRate.value = speed;
+    source.detune.value = 1200 * Math.log2(pitch);
+    source.connect(offline.destination);
+    source.start(0);
+
+    const rendered = await offline.startRendering();
+
+    // Encode the exact rendered audio as WAV for preview.
+    const channels = rendered.numberOfChannels;
+    const frames = rendered.length;
+    const sampleRate = rendered.sampleRate;
+    const wavBuffer = new ArrayBuffer(44 + frames * channels * 2);
+    const view = new DataView(wavBuffer);
+
+    const write = (offset,str) => {
+      for(let i=0;i<str.length;i++) view.setUint8(offset+i,str.charCodeAt(i));
+    };
+
+    write(0,"RIFF");
+    view.setUint32(4,36+frames*channels*2,true);
+    write(8,"WAVE");
+    write(12,"fmt ");
+    view.setUint32(16,16,true);
+    view.setUint16(20,1,true);
+    view.setUint16(22,channels,true);
+    view.setUint32(24,sampleRate,true);
+    view.setUint32(28,sampleRate*channels*2,true);
+    view.setUint16(32,channels*2,true);
+    view.setUint16(34,16,true);
+    write(36,"data");
+    view.setUint32(40,frames*channels*2,true);
+
+    const pcm = [];
+    for(let c=0;c<channels;c++) pcm.push(rendered.getChannelData(c));
+
+    let offset = 44;
+    for(let i=0;i<frames;i++) {
+      for(let c=0;c<channels;c++) {
+        const sample = Math.max(-1,Math.min(1,pcm[c][i]));
+        view.setInt16(offset,sample<0?sample*32768:sample*32767,true);
+        offset+=2;
+      }
+    }
+
+    const wavBlob = new Blob([wavBuffer],{type:"audio/wav"});
+
+    if (!window.lamejs) {
+      throw new Error("MP3 encoder failed to load. Check your internet connection and retry.");
+    }
+
+    const encoder = new lamejs.Mp3Encoder(channels,sampleRate,128);
+    const chunks = [];
+    const block = 1152;
+
+    for(let i=0;i<frames;i+=block) {
+      const size = Math.min(block,frames-i);
+      const left = new Int16Array(size);
+      const right = channels>1 ? new Int16Array(size) : null;
+
+      for(let j=0;j<size;j++) {
+        const a = Math.max(-32768,Math.min(32767,pcm[0][i+j]*32767));
+        left[j] = a;
+        if(right) right[j] = Math.max(-32768,Math.min(32767,pcm[1][i+j]*32767));
+      }
+
+      const data = right
+        ? encoder.encodeBuffer(left,right)
+        : encoder.encodeBuffer(left);
+
+      if(data.length) chunks.push(new Uint8Array(data));
+    }
+
+    const end = encoder.flush();
+    if(end.length) chunks.push(new Uint8Array(end));
+
+    return {
+      wav:wavBlob,
+      mp3:new Blob(chunks,{type:"audio/mpeg"})
+    };
+  } finally {
+    await ctx.close();
+  }
+}
+
 $("gen").onclick = async () => {
   const text = $("txt").value.trim();
   if (!text) return alert("Enter a transcript first.");
-  const key = text + "|" + sel.id;
+  const key = text + "|" + sel.id + "|" + JSON.stringify(settings);
   if (blob && key === lastKey) { $("player").classList.add("on"); return; }
 
   const btn = $("gen");
@@ -147,7 +361,10 @@ $("gen").onclick = async () => {
       else throw new Error("No audio in response: " + JSON.stringify(j).slice(0, 200));
     } else buf = await res.arrayBuffer();
 
-    blob = toBlob(buf, ct);
+    const generated = await processAudio(buf);
+    blob = generated.wav;
+    downloadBlob = generated.mp3;
+    ext = "mp3";
     if (url) URL.revokeObjectURL(url);
     url = URL.createObjectURL(blob);
     aud.src = url;
@@ -165,7 +382,15 @@ aud.onplay = () => play.innerHTML = "&#10074;&#10074;";
 aud.onpause = aud.onended = () => play.innerHTML = "&#9654;";
 aud.ontimeupdate = () => { seek.value = aud.currentTime; time.textContent = fmt(aud.currentTime) + " / " + fmt(aud.duration); };
 seek.oninput = () => { aud.currentTime = parseFloat(seek.value); };
-$("dl").onclick = () => { if (!blob) return; const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "voice." + ext; a.click(); };
+$("dl").onclick = () => {
+  if (!downloadBlob) return;
+  const u = URL.createObjectURL(downloadBlob);
+  const a = document.createElement("a");
+  a.href = u;
+  a.download = "voice.mp3";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(u),60000);
+};
 </script>
 </body>
 </html>
