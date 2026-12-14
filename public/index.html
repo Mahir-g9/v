@@ -141,17 +141,58 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   user-select:none;
   z-index:100;
 }
+
+/* --- hamburger + slide menu --- */
+.hamburger{position:fixed;top:14px;left:14px;z-index:70;width:42px;height:42px;background:var(--surface);border:1px solid var(--border);border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;cursor:pointer;padding:0}
+.hamburger span{display:block;width:18px;height:2px;background:var(--text);border-radius:2px;transition:transform .2s,opacity .2s}
+.hamburger.open span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.hamburger.open span:nth-child(2){opacity:0}
+.hamburger.open span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+.menuBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s ease;z-index:60}
+.menuBackdrop.open{opacity:1;pointer-events:auto}
+.slideMenu{position:fixed;top:0;left:0;bottom:0;width:min(270px,80vw);background:var(--surface);border-right:1px solid var(--border);transform:translateX(-100%);transition:transform .28s cubic-bezier(.4,0,.2,1);z-index:65;display:flex;flex-direction:column;gap:10px;padding:70px 14px 18px;overflow-y:auto}
+.slideMenu.open{transform:translateX(0)}
+.menuTitle{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 4px 4px;font-weight:600}
+.menuItem{width:100%;padding:14px 16px;background:var(--bg);border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:15px;font-weight:650;text-align:left;cursor:pointer;transition:background .15s}
+.menuItem.active{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.menuItem small{display:block;font-size:11px;font-weight:400;opacity:.7;margin-top:2px}
+
+/* --- voice album --- */
+.cloneAlbum{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto}
+.cloneVoice{display:flex;align-items:center;gap:6px;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:10px}
+.cloneVoice input{flex:1;min-width:0;background:transparent;border:1px solid transparent;color:var(--text);font-size:14px;padding:6px 8px;border-radius:7px}
+.cloneVoice input:focus{outline:none;border-color:var(--muted);background:var(--surface)}
+.cloneVoice .cvBtn{width:36px;height:36px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);cursor:pointer;flex-shrink:0;font-size:14px;display:flex;align-items:center;justify-content:center;padding:0}
+.cloneVoice .cvBtn.play{background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
+.cloneVoice .cvBtn.del{color:#c0392b}
+
+/* --- voice picker modal --- */
+.voicePicker{position:fixed;inset:0;background:var(--bg);z-index:80;display:none;flex-direction:column;gap:12px;padding:24px 18px;max-width:520px;margin:0 auto}
+.voicePicker.open{display:flex}
+.voicePicker h3{font-size:19px;font-weight:700;margin:0}
+.voicePickerList{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.voicePicker .v{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;font-weight:600;cursor:pointer;color:var(--text)}
+.voicePicker .v.sel{border-color:var(--text);background:var(--selected)}
+
+.recording{color:#c0392b;font-weight:650}
+
 </style>
 </head>
 <body>
-<div id="version-mark">v1.18.14.12.26</div>
+<div id="version-mark">v1.19.14.12.26</div>
 
 <div class="box">
   <button id="themeBtn" type="button">Appearance: System</button>
-  <nav class="workspaceTabs" aria-label="Workspace navigation">
-    <button type="button" class="workspaceTab active" id="generatorTab">Voice Generator</button>
-    <button type="button" class="workspaceTab" id="transcriberTab">Voice Transcripter</button>
-  </nav>
+  <button type="button" id="hamburgerBtn" class="hamburger" aria-label="Open menu">
+    <span></span><span></span><span></span>
+  </button>
+  <div id="menuBackdrop" class="menuBackdrop"></div>
+  <aside id="slideMenu" class="slideMenu" aria-label="Main menu">
+    <p class="menuTitle">Workspace</p>
+    <button type="button" class="menuItem active" data-view="generator">Text-voice<small>Text to speech</small></button>
+    <button type="button" class="menuItem" data-view="transcriber">Voice-test<small>Audio transcription</small></button>
+    <button type="button" class="menuItem" data-view="voicevoice">Voice-voice<small>Clone &amp; generate</small></button>
+  </aside>
   <section id="generatorView" class="workspaceView active">
   <h2>AI Voice Generator</h2>
   <div style="display:flex;flex-direction:column;gap:7px">
@@ -221,6 +262,31 @@ style="width:100%;padding:14px;border-radius:14px;background:#111827;color:white
         <button class="btn alt" id="copyTranscript" disabled>Copy Transcript</button>
         <pre id="transcriptOutput">Your transcript will appear here.</pre>
       </div>
+    </div>
+  </section>
+
+  <section id="voiceVoiceView" class="workspaceView">
+    <h2>Voice-Voice</h2>
+
+    <div class="uploadBox">
+      <strong>My voice</strong>
+      <input id="cloneUploadInput" type="file" accept="audio/*" style="display:none">
+      <div style="display:flex;gap:9px">
+        <button type="button" class="btn alt" id="cloneUploadBtn" style="flex:1">Upload a file</button>
+        <button type="button" class="btn alt" id="cloneRecordBtn" style="flex:1">Record a voice</button>
+      </div>
+      <div id="cloneStatus" style="font-size:13px;color:var(--muted)">No voice saved yet.</div>
+      <div id="cloneAlbum" class="cloneAlbum"></div>
+    </div>
+
+    <div class="uploadBox">
+      <strong>Voice makers</strong>
+      <button type="button" class="btn alt" id="selectVoiceBtn">Select your voice</button>
+      <div id="selectedVoiceInfo" style="font-size:13px;color:var(--muted)">No voice selected</div>
+      <textarea id="cloneText" placeholder="Type or paste text to generate with the selected voice..." style="height:140px"></textarea>
+      <button type="button" class="btn" id="cloneGenerateBtn">Generate with Gemini</button>
+      <div id="cloneGenStatus" style="font-size:13px;color:var(--muted)"></div>
+      <audio id="cloneAudio" controls style="width:100%;display:none"></audio>
     </div>
   </section>
 </div>
@@ -298,17 +364,43 @@ themeButton.addEventListener("click", () => {
   applyTheme();
 });
 
-// Workspace navigation
+// Workspace navigation (menu-driven)
+const VIEW_MAP = {
+  generator: "generatorView",
+  transcriber: "transcriberView",
+  voicevoice: "voiceVoiceView"
+};
+
 function switchWorkspace(name) {
-  const generator = name === "generator";
-  $("generatorView").classList.toggle("active", generator);
-  $("transcriberView").classList.toggle("active", !generator);
-  $("generatorTab").classList.toggle("active", generator);
-  $("transcriberTab").classList.toggle("active", !generator);
+  Object.entries(VIEW_MAP).forEach(([k, id]) => {
+    const el = $(id);
+    if (el) el.classList.toggle("active", k === name);
+  });
+  document.querySelectorAll(".menuItem").forEach(el => {
+    el.classList.toggle("active", el.dataset.view === name);
+  });
+  closeMenu();
 }
 
-$("generatorTab").onclick = () => switchWorkspace("generator");
-$("transcriberTab").onclick = () => switchWorkspace("transcriber");
+function openMenu() {
+  $("slideMenu").classList.add("open");
+  $("menuBackdrop").classList.add("open");
+  $("hamburgerBtn").classList.add("open");
+}
+function closeMenu() {
+  $("slideMenu").classList.remove("open");
+  $("menuBackdrop").classList.remove("open");
+  $("hamburgerBtn").classList.remove("open");
+}
+
+$("hamburgerBtn").onclick = () => {
+  if ($("slideMenu").classList.contains("open")) closeMenu();
+  else openMenu();
+};
+$("menuBackdrop").onclick = closeMenu;
+document.querySelectorAll(".menuItem").forEach(el => {
+  el.onclick = () => switchWorkspace(el.dataset.view);
+});
 
 // Word-level transcription
 function formatTimestamp(ms) {
@@ -1034,5 +1126,242 @@ $("dl").onclick = () => {
   btn.onclick = transcribeAudio;
 })();
 </script>
+
+<div id="voicePicker" class="voicePicker" aria-label="Voice selector">
+  <h3>Select your voice</h3>
+  <input type="text" id="voicePickerSearch" placeholder="Search voices..." style="width:100%;padding:13px;border:1px solid var(--border);border-radius:11px;background:var(--surface);color:var(--text);font-size:15px">
+  <div id="voicePickerList" class="voicePickerList"></div>
+  <button type="button" class="btn alt" id="voicePickerClose">Close</button>
+</div>
+
+
+<script>
+(function() {
+  function ready(fn) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
+    else fn();
+  }
+
+  ready(function() {
+    const $ = id => document.getElementById(id);
+    if (!$("cloneAlbum")) return;
+
+    const STORAGE_KEY = "mahir-cloned-voices-v1";
+    let selectedVoice = null;
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recordingStream = null;
+
+    function loadVoices() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
+      catch (e) { return []; }
+    }
+    function persistVoices(arr) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+      catch (e) { alert("Storage full — try deleting an old voice."); }
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(String(r.result).split(",")[1]);
+        r.onerror = rej;
+        r.readAsDataURL(blob);
+      });
+    }
+
+    function playVoiceData(v) {
+      const a = new Audio("data:" + (v.mime || "audio/webm") + ";base64," + v.data);
+      a.play().catch(() => {});
+    }
+
+    async function addVoice(name, blob) {
+      const base64 = await blobToBase64(blob);
+      const voices = loadVoices();
+      voices.push({
+        id: "v_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
+        name: (name || "voice").slice(0, 40),
+        data: base64,
+        mime: blob.type || "audio/webm",
+        size: blob.size,
+        createdAt: Date.now()
+      });
+      persistVoices(voices);
+      renderAlbum();
+    }
+
+    function renderAlbum() {
+      const album = $("cloneAlbum");
+      const voices = loadVoices();
+      album.innerHTML = "";
+      if (!voices.length) {
+        $("cloneStatus").textContent = "No voice saved yet.";
+        return;
+      }
+      $("cloneStatus").textContent = voices.length + " voice(s) saved";
+      const sorted = voices.slice().sort((a, b) => b.createdAt - a.createdAt);
+      sorted.forEach(v => {
+        const row = document.createElement("div");
+        row.className = "cloneVoice";
+        const nameInput = document.createElement("input");
+        nameInput.value = v.name;
+        nameInput.maxLength = 40;
+        nameInput.onchange = () => {
+          const next = nameInput.value.trim() || "voice";
+          v.name = next;
+          nameInput.value = next;
+          persistVoices(voices);
+        };
+        const playBtn = document.createElement("button");
+        playBtn.type = "button";
+        playBtn.className = "cvBtn play";
+        playBtn.textContent = "\u25B6";
+        playBtn.title = "Play";
+        playBtn.onclick = () => playVoiceData(v);
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "cvBtn del";
+        delBtn.textContent = "\u2715";
+        delBtn.title = "Delete";
+        delBtn.onclick = () => {
+          if (!confirm("Delete voice: " + v.name + "?")) return;
+          const idx = voices.findIndex(x => x.id === v.id);
+          if (idx >= 0) { voices.splice(idx, 1); persistVoices(voices); renderAlbum(); }
+        };
+        row.appendChild(nameInput);
+        row.appendChild(playBtn);
+        row.appendChild(delBtn);
+        album.appendChild(row);
+      });
+    }
+
+    // Upload
+    $("cloneUploadBtn").onclick = () => $("cloneUploadInput").click();
+    $("cloneUploadInput").onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const base = (file.name || "voice").replace(/\.[^.]+$/, "").slice(0, 40) || "voice";
+      await addVoice(base, file);
+      e.target.value = "";
+    };
+
+    // Record
+    $("cloneRecordBtn").onclick = async () => {
+      if (mediaRecorder && mediaRecorder.state === "recording") {
+        mediaRecorder.stop();
+        return;
+      }
+      try {
+        recordingStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (e) {
+        alert("Microphone access denied: " + e.message);
+        return;
+      }
+      recordedChunks = [];
+      mediaRecorder = new MediaRecorder(recordingStream);
+      mediaRecorder.ondataavailable = ev => { if (ev.data && ev.data.size) recordedChunks.push(ev.data); };
+      mediaRecorder.onstop = async () => {
+        const type = mediaRecorder.mimeType || "audio/webm";
+        const blob = new Blob(recordedChunks, { type });
+        if (recordingStream) {
+          recordingStream.getTracks().forEach(t => t.stop());
+          recordingStream = null;
+        }
+        const btn = $("cloneRecordBtn");
+        btn.classList.remove("alt");
+        btn.classList.add("alt");
+        btn.textContent = "Record a voice";
+        const name = prompt("Name this voice:", "My voice " + (loadVoices().length + 1));
+        if (name !== null) await addVoice(name.trim() || "voice", blob);
+      };
+      mediaRecorder.start();
+      const btn = $("cloneRecordBtn");
+      btn.textContent = "\u25A0 Stop recording";
+      $("cloneStatus").innerHTML = '<span class="recording">\u25CF Recording...</span>';
+      setTimeout(() => { if (mediaRecorder && mediaRecorder.state === "recording") mediaRecorder.stop(); }, 30000);
+    };
+
+    // Picker
+    function renderPicker(query) {
+      const list = $("voicePickerList");
+      const voices = loadVoices().slice().sort((a, b) => b.createdAt - a.createdAt);
+      const q = (query || "").trim().toLowerCase();
+      list.innerHTML = "";
+      const filtered = q ? voices.filter(v => v.name.toLowerCase().includes(q)) : voices;
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.style.cssText = "padding:14px;color:var(--muted);font-size:13px";
+        empty.textContent = voices.length ? "No voice matches your search." : "You haven't saved any voice yet.";
+        list.appendChild(empty);
+        return;
+      }
+      filtered.forEach(v => {
+        const d = document.createElement("div");
+        d.className = "v" + (selectedVoice && v.id === selectedVoice.id ? " sel" : "");
+        d.textContent = v.name;
+        d.onclick = () => {
+          selectedVoice = v;
+          $("selectedVoiceInfo").textContent = "Selected: " + v.name;
+          $("selectedVoiceInfo").style.color = "var(--text)";
+          $("voicePicker").classList.remove("open");
+        };
+        list.appendChild(d);
+      });
+    }
+
+    $("selectVoiceBtn").onclick = () => {
+      $("voicePicker").classList.add("open");
+      $("voicePickerSearch").value = "";
+      renderPicker("");
+      setTimeout(() => $("voicePickerSearch").focus(), 100);
+    };
+    $("voicePickerClose").onclick = () => $("voicePicker").classList.remove("open");
+    $("voicePickerSearch").oninput = (e) => renderPicker(e.target.value);
+
+    // Generate
+    $("cloneGenerateBtn").onclick = async () => {
+      const text = $("cloneText").value.trim();
+      const status = $("cloneGenStatus");
+      const btn = $("cloneGenerateBtn");
+      if (!text) { status.textContent = "Enter text first."; return; }
+      btn.disabled = true;
+      btn.textContent = "Generating...";
+      status.textContent = selectedVoice
+        ? "Sending text + voice sample to Gemini..."
+        : "No voice selected — using default voice...";
+      try {
+        const res = await fetch("/api/gemini/voice-clone", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            text,
+            referenceAudio: selectedVoice ? selectedVoice.data : null,
+            mimeType: selectedVoice ? selectedVoice.mime : null,
+            voiceName: selectedVoice ? selectedVoice.name : "clone"
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+        if (!data.audio) throw new Error("No audio returned");
+        const audio = $("cloneAudio");
+        audio.src = "data:audio/mp3;base64," + data.audio;
+        audio.style.display = "block";
+        audio.play().catch(() => {});
+        status.textContent = data.cloned
+          ? "\u2713 Cloned voice generated."
+          : "\u2713 Generated — " + (data.message || "using default voice (cloning requires paid tier)");
+      } catch (e) {
+        status.textContent = "Failed: " + e.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Generate with Gemini";
+      }
+    };
+
+    renderAlbum();
+  });
+})();
+</script>
+
 </body>
 </html>

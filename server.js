@@ -225,6 +225,110 @@ app.post("/api/gemini/transcribe", express.raw({ type: "*/*", limit: "25mb" }), 
   }
 });
 
+
+app.post("/api/gemini/voice-clone", express.json({ limit: "30mb" }), async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) {
+      return res.status(503).json({ error: "GEMINI_API_KEY is not configured on Render." });
+    }
+    const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+    const referenceAudio = req.body?.referenceAudio;
+    const voiceName = String(req.body?.voiceName || "clone").slice(0, 20);
+
+    if (!text) return res.status(400).json({ error: "Text is required." });
+    if (text.length > 30000) return res.status(400).json({ error: "Text is too long for one request." });
+
+    let clonedVoiceName = null;
+    let cloneMessage = null;
+
+    // --- try real Gemini voice replication (paid tier only) ---
+    if (referenceAudio) {
+      try {
+        const sampleBuffer = Buffer.from(referenceAudio, "base64");
+        const mp3Buffer = await convertToMp3(sampleBuffer);
+        const b64Mp3 = mp3Buffer.toString("base64");
+
+        const createRes = await fetch(
+          "https://generativelanguage.googleapis.com/v1beta/voices",
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": GEMINI_API_KEY
+            },
+            body: JSON.stringify({
+              displayName: voiceName.replace(/[^a-zA-Z0-9 _-]/g, "") || "clone",
+              audioSample: { data: b64Mp3, mimeType: "audio/mp3" },
+              voiceType: "REPLICATED"
+            })
+          }
+        );
+        const createData = await createRes.json().catch(() => ({}));
+        if (createRes.ok && createData.name) {
+          clonedVoiceName = createData.name;
+        } else {
+          cloneMessage = (createData.error && createData.error.message) ||
+            "Voice replication is not available on your current Gemini tier.";
+        }
+      } catch (e) {
+        cloneMessage = "Clone attempt failed: " + String(e.message || e);
+      }
+    }
+
+    // --- generate TTS (cloned voice if available, else default Puck) ---
+    const voiceUsed = clonedVoiceName || "Puck";
+    const ttsRes = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+          model: "gemini-3.8-flash-tts",
+          input: [{ type: "user_input", content: [{ type: "text", text }] }],
+          response_format: { type: "audio" },
+          generation_config: { speech_config: [{ voice: voiceUsed }] }
+        })
+      }
+    );
+    const ttsData = await ttsRes.json().catch(() => ({}));
+    if (!ttsRes.ok) {
+      return res.status(ttsRes.status).json({
+        error: "Gemini TTS failed.",
+        detail: ttsData.error?.message || JSON.stringify(ttsData).slice(0, 1200)
+      });
+    }
+
+    const audioBlock = [...(ttsData.steps || [])]
+      .reverse()
+      .filter(s => s.type === "model_output")
+      .flatMap(s => s.content || [])
+      .find(p => p.type === "audio" && p.data);
+    const audioBase64 = ttsData.output_audio?.data || audioBlock?.data;
+
+    if (!audioBase64) {
+      return res.status(502).json({
+        error: "Gemini returned no audio.",
+        detail: JSON.stringify(ttsData).slice(0, 1200)
+      });
+    }
+
+    return res.json({
+      audio: audioBase64,
+      cloned: !!clonedVoiceName,
+      voiceName: voiceUsed,
+      message: clonedVoiceName
+        ? ("Cloned voice '" + voiceName + "' applied.")
+        : (cloneMessage || "Cloning requires a paid Gemini tier. Used default voice (Puck).")
+    });
+  } catch (err) {
+    console.error("Gemini voice-clone error:", err);
+    return res.status(502).json({ error: String(err.message || err) });
+  }
+});
+
 app.all("/api/speko/*", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
   const target = SPEKO_BASE + req.originalUrl.replace(/^\/api\/speko/, "");
   const headers = {
