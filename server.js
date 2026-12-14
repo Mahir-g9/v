@@ -155,6 +155,76 @@ app.post("/api/gemini/tts", express.json({ limit: "1mb" }), async (req, res) => 
   }
 });
 
+
+function parseDurationMs(value) {
+  if (!value) return 0;
+  const s = String(value);
+  const m = s.match(/^([\d.]+)s$/);
+  if (m) return Math.round(parseFloat(m[1]) * 1000);
+  const n = parseFloat(s);
+  return isNaN(n) ? 0 : Math.round(n * 1000);
+}
+
+app.post("/api/gemini/transcribe", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
+  try {
+    if (!GEMINI_API_KEY) {
+      return res.status(500).json({ error: "GEMINI_API_KEY is not configured" });
+    }
+    if (!req.body || !req.body.length) {
+      return res.status(400).json({ error: "No audio data received" });
+    }
+    const mp3Result = await convertToMp3(req.body);
+    let mp3Buffer;
+    if (Buffer.isBuffer(mp3Result)) {
+      mp3Buffer = mp3Result;
+    } else {
+      mp3Buffer = await fs.readFile(mp3Result);
+      fs.unlink(mp3Result).catch(() => {});
+    }
+    const base64Audio = mp3Buffer.toString("base64");
+
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-transcribe:generateContent";
+    const body = {
+      contents: [{ parts: [{ inlineData: { mimeType: "audio/mp3", data: base64Audio } }] }],
+      generationConfig: { audioTranscriptionConfig: { wordTimestamp: true } }
+    };
+
+    const geminiRes = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+      body: JSON.stringify(body)
+    });
+    const geminiData = await geminiRes.json();
+    if (!geminiRes.ok) {
+      return res.status(geminiRes.status).json({
+        error: (geminiData.error && geminiData.error.message) || "Gemini transcription failed",
+        details: geminiData
+      });
+    }
+
+    let text = "";
+    let words = [];
+    for (const candidate of (geminiData.candidates || [])) {
+      for (const part of ((candidate.content && candidate.content.parts) || [])) {
+        if (part.text) text += part.text;
+        const tr = part.audioTranscription;
+        if (tr && Array.isArray(tr.words)) {
+          for (const w of tr.words) {
+            words.push({
+              word: w.word || "",
+              start: parseDurationMs(w.startOffset),
+              end: parseDurationMs(w.endOffset)
+            });
+          }
+        }
+      }
+    }
+    res.json({ provider: "gemini", text: text.trim(), words });
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Gemini transcription error" });
+  }
+});
+
 app.all("/api/speko/*", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
   const target = SPEKO_BASE + req.originalUrl.replace(/^\/api\/speko/, "");
   const headers = {
