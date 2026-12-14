@@ -144,7 +144,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 </style>
 </head>
 <body>
-<div id="version-mark">v1.14.14.12.26</div>
+<div id="version-mark">v1.15.14.12.26</div>
 
 <div class="box">
   <button id="themeBtn" type="button">Appearance: System</button>
@@ -417,8 +417,14 @@ $("transcribeBtn").onclick = async () => {
     const words = result.words;
 
     if (!words || !words.length) {
-      output.textContent = result.text || "No transcript returned.";
-      throw new Error("No word-level timestamps were returned by the API.");
+      output.textContent =
+        "No word-level timestamps detected.\n\n" +
+        "Parsed text: " + (result.text || "None") +
+        "\n\nRAW SPEKO API RESPONSE:\n" +
+        raw.slice(0, 5000);
+
+      copy.disabled = false;
+      throw new Error("API response received, but no word-level timestamps were detected. Check the raw response below.");
     }
 
     const lines = words.map(word => {
