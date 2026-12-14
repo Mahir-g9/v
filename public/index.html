@@ -44,6 +44,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   <button id="themeBtn" type="button">Appearance: System</button>
   <h2>AI Voice Generator</h2>
   <textarea id="txt" placeholder="Type or paste your transcript..."></textarea>
+  <button class="btn alt" id="autoPasteBtn">Add Auto Pasting</button>
   <button class="btn alt" id="voiceBtn">Voice: Puck</button>
   <button class="btn" id="gen">Generate Voice</button>
   <div id="player">
@@ -406,6 +407,62 @@ async function processAudio(original) {
     await ctx.close();
   }
 }
+
+
+let autoPasteEnabled = false;
+let autoPasteTimer = null;
+let clipboardErrors = 0;
+let lastAutoPasted = "";
+
+function stopAutoPaste(showPermissionButton = false) {
+  autoPasteEnabled = false;
+  clearInterval(autoPasteTimer);
+  autoPasteTimer = null;
+  $("autoPasteBtn").textContent = showPermissionButton
+    ? "Give Keyboard Permission"
+    : "Add Auto Pasting";
+}
+
+async function checkAutoClipboard() {
+  try {
+    const copied = await navigator.clipboard.readText();
+    clipboardErrors = 0;
+
+    if (
+      copied.trimStart().toLowerCase().startsWith("in this town") &&
+      copied !== lastAutoPasted
+    ) {
+      $("txt").value = copied;
+      $("txt").dispatchEvent(new Event("input", { bubbles: true }));
+      lastAutoPasted = copied;
+    }
+  } catch (e) {
+    clipboardErrors++;
+    if (clipboardErrors >= 2) stopAutoPaste(true);
+  }
+}
+
+$("autoPasteBtn").onclick = async () => {
+  if (!navigator.clipboard || !navigator.clipboard.readText) {
+    stopAutoPaste(true);
+    return alert("Clipboard access is not supported here. Check your browser permissions.");
+  }
+
+  clearInterval(autoPasteTimer);
+  autoPasteEnabled = true;
+  clipboardErrors = 0;
+  $("autoPasteBtn").textContent = "Auto Pasting ON";
+
+  await checkAutoClipboard();
+
+  if (autoPasteEnabled) {
+    autoPasteTimer = setInterval(() => {
+      if (autoPasteEnabled && document.visibilityState === "visible" && document.hasFocus()) {
+        checkAutoClipboard();
+      }
+    }, 1000);
+  }
+};
 
 $("gen").onclick = async () => {
   const text = $("txt").value.trim();
