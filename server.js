@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import { spawn } from "node:child_process";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, rm, readFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ffmpegPath from "ffmpeg-static";
@@ -178,8 +178,8 @@ app.post("/api/gemini/transcribe", express.raw({ type: "*/*", limit: "25mb" }), 
     if (Buffer.isBuffer(mp3Result)) {
       mp3Buffer = mp3Result;
     } else {
-      mp3Buffer = await fs.readFile(mp3Result);
-      fs.unlink(mp3Result).catch(() => {});
+      mp3Buffer = await readFile(mp3Result);
+      unlink(mp3Result).catch(() => {});
     }
     const base64Audio = mp3Buffer.toString("base64");
 

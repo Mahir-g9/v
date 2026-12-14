@@ -144,7 +144,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 </style>
 </head>
 <body>
-<div id="version-mark">v1.17.14.12.26</div>
+<div id="version-mark">v1.18.14.12.26</div>
 
 <div class="box">
   <button id="themeBtn" type="button">Appearance: System</button>
@@ -905,8 +905,7 @@ $("dl").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(u),60000);
 };
 </script>
-
-<script>
+\n<script>
 (async function() {
   if (document.readyState === "loading") {
     await new Promise(r => document.addEventListener("DOMContentLoaded", r));
@@ -924,94 +923,112 @@ $("dl").onclick = () => {
     return m + ":" + s + ":" + msPart;
   }
 
+  async function callSpeko(file) {
+    const res = await fetch("/api/speko/transcribe", {
+      method: "POST",
+      headers: {
+        "Content-Type": file.type || "application/octet-stream",
+        "X-Speko-Intent": JSON.stringify({ language: "en-US", region: "global" }),
+        "X-Speko-Stt-Options": JSON.stringify({ workload: "transcription", wordTimestamps: true }),
+        "X-Speko-Constraints": JSON.stringify({ allowedProviders: { stt: ["gemini:gemini-3.5-transcribe"] } })
+      },
+      body: file
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error("Speko " + res.status + ": " + text.slice(0, 400));
+    return text;
+  }
+
+  async function callGemini(file) {
+    const res = await fetch("/api/gemini/transcribe", {
+      method: "POST",
+      headers: { "Content-Type": file.type || "application/octet-stream" },
+      body: file
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error("Gemini " + res.status + ": " + text.slice(0, 400));
+    try { return JSON.parse(text); } catch (e) { throw new Error("Gemini returned non-JSON: " + text.slice(0, 200)); }
+  }
+
+  function normalizeWords(words, isGemini) {
+    return (words || []).map(function(w) {
+      const word = w.word != null ? w.word : (w.text != null ? w.text : "");
+      let start, end;
+      if (isGemini) {
+        start = w.start != null ? Number(w.start) : 0;
+        end = w.end != null ? Number(w.end) : 0;
+      } else {
+        start = w.start_ms != null ? Number(w.start_ms) : (w.start != null ? Number(w.start) * 1000 : 0);
+        end = w.end_ms != null ? Number(w.end_ms) : (w.end != null ? Number(w.end) * 1000 : 0);
+      }
+      return { word: word, start: start, end: end };
+    });
+  }
+
   async function transcribeAudio() {
     const fileInput = $("audioUpload");
     const file = fileInput.files[0];
-    if (!file) {
-      $("transcribeStatus").textContent = "Choose an audio file to get word-level timestamps.";
-      return;
-    }
-    const provider = $("transcriberProvider").value;
     const statusEl = $("transcribeStatus");
     const outputEl = $("transcriptOutput");
     const copyBtn = $("copyTranscript");
-    copyBtn.disabled = true;
-    statusEl.textContent = "Transcribing with " + provider + "...";
 
-    async function callSpeko() {
-      const res = await fetch("/api/speko/transcribe", {
-        method: "POST",
-        headers: {
-          "Content-Type": file.type || "application/octet-stream",
-          "X-Speko-Intent": "transcribe",
-          "X-Speko-Stt-Options": "word_timestamps=true",
-          "X-Speko-Constraints": ""
-        },
-        body: file
-      });
-      if (!res.ok) throw new Error("Speko " + res.status + ": " + (await res.text()));
-      return await res.json();
-    }
-
-    async function callGemini() {
-      const res = await fetch("/api/gemini/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": file.type || "application/octet-stream" },
-        body: file
-      });
-      if (!res.ok) throw new Error("Gemini " + res.status + ": " + (await res.text()));
-      return await res.json();
-    }
-
-    function extractWordsSpeko(raw) {
-      try {
-        if (typeof parseTranscription === "function") {
-          const parsed = parseTranscription(raw);
-          if (Array.isArray(parsed)) return parsed;
-          if (parsed && Array.isArray(parsed.words)) return parsed.words;
-        }
-      } catch (e) {}
-      if (raw && Array.isArray(raw.words)) return raw.words;
-      return [];
-    }
-
-    function extractWordsGemini(raw) {
-      if (raw && Array.isArray(raw.words)) return raw.words;
-      return [];
-    }
-
-    function renderWords(words) {
-      return words.map(function(w) {
-        const start = (w.start !== undefined ? w.start : (w.start_time !== undefined ? w.start_time : 0));
-        const end = (w.end !== undefined ? w.end : (w.end_time !== undefined ? w.end_time : 0));
-        return '"' + w.word + '" : ' + fmt(start) + ' → ' + fmt(end);
-      }).join("\n");
-    }
-
-    let usedProvider = provider;
-    let raw;
-    try {
-      raw = provider === "speko" ? await callSpeko() : await callGemini();
-    } catch (err) {
-      const backup = provider === "speko" ? "gemini" : "speko";
-      statusEl.textContent = provider + " failed (" + err.message + "). Trying " + backup + "...";
-      try {
-        raw = backup === "speko" ? await callSpeko() : await callGemini();
-        usedProvider = backup;
-      } catch (err2) {
-        statusEl.textContent = "Both providers failed. " + err.message + " | " + err2.message;
-        return;
-      }
-    }
-
-    const words = usedProvider === "speko" ? extractWordsSpeko(raw) : extractWordsGemini(raw);
-    if (!words.length) {
-      statusEl.textContent = "No word-level timestamps returned by " + usedProvider + ".";
+    if (!file) {
+      statusEl.textContent = "Choose an audio file to get word-level timestamps.";
       return;
     }
-    outputEl.textContent = renderWords(words);
-    copyBtn.disabled = false;
-    statusEl.textContent = "Transcription completed with " + usedProvider + ".";
+    const provider = $("transcriberProvider").value;
+
+    btn.disabled = true;
+    btn.textContent = "Transcribing...";
+    copyBtn.disabled = true;
+    outputEl.textContent = "";
+    statusEl.textContent = "Transcribing with " + provider + "...";
+
+    try {
+      let raw;
+      let usedProvider = provider;
+
+      try {
+        raw = provider === "speko" ? await callSpeko(file) : await callGemini(file);
+      } catch (err) {
+        const backup = provider === "speko" ? "gemini" : "speko";
+        statusEl.textContent = provider + " failed (" + err.message + "). Trying " + backup + "...";
+        try {
+          raw = backup === "speko" ? await callSpeko(file) : await callGemini(file);
+          usedProvider = backup;
+        } catch (err2) {
+          statusEl.textContent = "Both providers failed. " + err.message + " | " + err2.message;
+          return;
+        }
+      }
+
+      let words;
+      if (usedProvider === "speko") {
+        const parsed = (typeof parseTranscription === "function")
+          ? parseTranscription(raw)
+          : { words: null, text: "" };
+        words = normalizeWords(parsed.words, false);
+      } else {
+        words = normalizeWords(raw && raw.words, true);
+      }
+
+      if (!words.length) {
+        statusEl.textContent = "No word-level timestamps returned by " + usedProvider + ".";
+        return;
+      }
+
+      outputEl.textContent = words.map(function(w) {
+        return '"' + w.word + '" : ' + fmt(w.start) + " → " + fmt(w.end);
+      }).join("\n");
+      outputEl.scrollTop = 0;
+      copyBtn.disabled = false;
+      statusEl.textContent = "Transcription completed with " + usedProvider + " (" + words.length + " words).";
+    } catch (e) {
+      statusEl.textContent = "Transcription failed: " + e.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Transcribe Audio";
+    }
   }
 
   btn.onclick = transcribeAudio;
