@@ -5,42 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Voice Generator</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
-body{background:#0f172a;color:#f8fafc;min-height:100vh;display:flex;justify-content:center;padding:20px}
-.box{width:100%;max-width:520px;display:flex;flex-direction:column;gap:14px}
-h2{text-align:center;font-size:24px;font-weight:800;margin:6px 0}
-textarea,input[type=text]{width:100%;background:#1e293b;border:2px solid #334155;border-radius:20px;color:#fff;padding:14px;font-size:15px;outline:none}
-textarea{height:170px;resize:none}
-.btn{background:#3b82f6;color:#fff;border:none;border-radius:25px;padding:15px 24px;font-size:16px;font-weight:800;cursor:pointer;width:100%}
-.btn:active{transform:scale(.97)}
-.btn.alt{background:#1e293b;border:2px solid #334155}
-.btn.green{background:#10b981}
-.btn:disabled{opacity:.6}
-#player{display:none;align-items:center;gap:14px;background:#1e293b;border:2px solid #334155;border-radius:25px;padding:14px}
+
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:root{color-scheme:light;--bg:#f7f8fa;--surface:#fff;--text:#17191f;--muted:#737985;--border:#e4e6eb;--accent:#20242c;--accent-text:#fff;--selected:#e9edf5}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#101114;--surface:#191b20;--text:#f3f4f6;--muted:#9ca3af;--border:#30333a;--accent:#f3f4f6;--accent-text:#17191f;--selected:#292d36}
+html{min-height:100%;background:var(--bg)}
+body{background:var(--bg);color:var(--text);min-height:100vh;display:flex;justify-content:center;padding:24px 18px;transition:background .18s,color .18s}
+.box{width:100%;max-width:520px;display:flex;flex-direction:column;gap:16px}
+h2{text-align:left;font-size:25px;font-weight:750;letter-spacing:-.8px;margin:5px 0}
+#themeBtn{width:auto;align-self:flex-end;padding:9px 13px;font-size:13px;font-weight:600;border-radius:10px;background:var(--surface);color:var(--text);border:1px solid var(--border)}
+textarea,input[type=text]{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--text);padding:15px;font-size:15px;outline:none}
+textarea{height:180px;resize:vertical;line-height:1.6}
+textarea:focus,input[type=text]:focus{border-color:var(--muted)}
+::placeholder{color:var(--muted);opacity:.8}
+.btn{background:var(--accent);color:var(--accent-text);border:1px solid var(--accent);border-radius:12px;padding:14px 20px;font-size:15px;font-weight:650;cursor:pointer;width:100%;transition:opacity .15s}
+.btn:active{opacity:.75}
+.btn.alt{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn.green{background:#16865c;color:white;border-color:#16865c}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+#player{display:none;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px}
 #player.on{display:flex}
-#play{width:44px;height:44px;border-radius:50%;border:none;background:#3b82f6;color:#fff;font-size:16px;cursor:pointer;flex-shrink:0}
-#seek{flex:1;width:100%}
-#time{font-size:12px;color:#94a3b8;min-width:78px;text-align:right}
-#panel{position:fixed;inset:0;background:#0f172a;z-index:10;display:none;flex-direction:column;gap:12px;padding:20px;max-width:520px;margin:0 auto}
+#play{width:42px;height:42px;border-radius:10px;border:none;background:var(--accent);color:var(--accent-text);font-size:16px;cursor:pointer;flex-shrink:0}
+#seek{flex:1;width:100%;accent-color:var(--text)}
+#time{font-size:12px;color:var(--muted);min-width:78px;text-align:right}
+#panel{position:fixed;inset:0;background:var(--bg);color:var(--text);z-index:10;display:none;flex-direction:column;gap:14px;padding:22px;max-width:520px;margin:0 auto}
 #panel.on{display:flex}
 #list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
-.v{background:#1e293b;border:2px solid #334155;border-radius:18px;padding:14px;font-weight:700;cursor:pointer;display:flex;justify-content:space-between}
-.v small{color:#94a3b8;font-weight:400}
-.v.sel{border-color:#3b82f6}
+.v{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:15px;font-weight:650;cursor:pointer;display:flex;justify-content:space-between;color:var(--text)}
+.v small{color:var(--muted);font-weight:400}
+.v.sel{border-color:var(--text);background:var(--selected)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
+@media(min-width:600px){body{padding-top:45px}.box{gap:18px}}
 
-#settingsBtn{background:#334155;color:white;border:1px solid #475569;border-radius:18px;padding:13px;font-weight:700}
-#settings{display:none;background:#1e293b;border:2px solid #334155;border-radius:20px;padding:18px;gap:16px}
-#settings.on{display:flex;flex-direction:column}
-.setting{display:flex;flex-direction:column;gap:9px}
-.settingHead{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.setting input[type=range]{width:100%;accent-color:#3b82f6}
-.setting input[type=number]{width:90px;background:#0f172a;color:white;border:1px solid #475569;border-radius:10px;padding:9px;font-size:16px}
-#saveSettings{background:#10b981;color:white;border:0;border-radius:15px;padding:13px;font-weight:800}
-#recordVideo{background:#dc2626;color:white;border:0;border-radius:25px;padding:15px;font-size:16px;font-weight:800}
 </style>
 </head>
 <body>
 <div class="box">
+  <button id="themeBtn" type="button">Appearance: System</button>
   <h2>AI Voice Generator</h2>
   <textarea id="txt" placeholder="Type or paste your transcript..."></textarea>
   <button class="btn alt" id="voiceBtn">Voice: Puck</button>
@@ -126,6 +127,39 @@ let sel = voices[0];
 let blob = null, url = null, lastKey = null, ext = "mp3", downloadBlob = null;
 
 const $ = id => document.getElementById(id);
+
+const themeButton = $("themeBtn");
+const themeOptions = ["system","light","dark"];
+let themeChoice = localStorage.getItem("voice-theme") || "system";
+if (!themeOptions.includes(themeChoice)) themeChoice = "system";
+
+const themeMedia = window.matchMedia("(prefers-color-scheme: dark)");
+
+function applyTheme() {
+  const dark = themeChoice === "dark" ||
+    (themeChoice === "system" && themeMedia.matches);
+
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  themeButton.textContent =
+    "Appearance: " +
+    themeChoice.charAt(0).toUpperCase() + themeChoice.slice(1);
+}
+
+themeButton.addEventListener("click", () => {
+  themeChoice = themeOptions[
+    (themeOptions.indexOf(themeChoice) + 1) % themeOptions.length
+  ];
+  localStorage.setItem("voice-theme", themeChoice);
+  applyTheme();
+});
+
+themeMedia.addEventListener("change", () => {
+  if (themeChoice === "system") applyTheme();
+});
+
+applyTheme();
+
+
 const aud = $("aud"), play = $("play"), seek = $("seek"), time = $("time");
 
 function fmt(s){ s = Math.max(0, s || 0); return Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0"); }
