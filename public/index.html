@@ -238,7 +238,12 @@ async function processAudio(original) {
   const AC = window.AudioContext || window.webkitAudioContext;
   const ctx = new AC();
   try {
-    const input = await ctx.decodeAudioData(original.slice(0));
+    let input;
+    try {
+      input = await ctx.decodeAudioData(original.slice(0));
+    } catch (e) {
+      throw new Error("Audio format is invalid. Check the Speko API response.");
+    }
     const speed = settings.speed;
     const pitch = settings.pitch;
 
@@ -361,7 +366,8 @@ $("gen").onclick = async () => {
       else throw new Error("No audio in response: " + JSON.stringify(j).slice(0, 200));
     } else buf = await res.arrayBuffer();
 
-    const generated = await processAudio(buf);
+    const originalBlob = toBlob(buf, ct);
+    const generated = await processAudio(await originalBlob.arrayBuffer());
     blob = generated.wav;
     downloadBlob = generated.mp3;
     ext = "mp3";
