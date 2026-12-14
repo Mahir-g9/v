@@ -165,7 +165,7 @@ function parseDurationMs(value) {
   return isNaN(n) ? 0 : Math.round(n * 1000);
 }
 
-app.post("/api/gemini/transcribe", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
+app.post("/api/gemini/transcribe", express.raw({ type: "*/*", limit: "100mb" }), async (req, res) => {
   try {
     if (!GEMINI_API_KEY) {
       return res.status(500).json({ error: "GEMINI_API_KEY is not configured" });
@@ -329,7 +329,7 @@ app.post("/api/gemini/voice-clone", express.json({ limit: "30mb" }), async (req,
   }
 });
 
-app.all("/api/speko/*", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
+app.all("/api/speko/*", express.raw({ type: "*/*", limit: "100mb" }), async (req, res) => {
   const target = SPEKO_BASE + req.originalUrl.replace(/^\/api\/speko/, "");
   const headers = {
     "content-type": req.headers["content-type"] || "application/json"
