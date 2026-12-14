@@ -144,7 +144,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 </style>
 </head>
 <body>
-<div id="version-mark">v1.15.14.12.26</div>
+<div id="version-mark">v1.16.14.12.26</div>
 
 <div class="box">
   <button id="themeBtn" type="button">Appearance: System</button>
@@ -154,6 +154,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
   </nav>
   <section id="generatorView" class="workspaceView active">
   <h2>AI Voice Generator</h2>
+  <div style="display:flex;flex-direction:column;gap:7px">
+    <label for="providerSelect" style="font-size:13px;color:var(--muted)">Voice provider</label>
+    <select id="providerSelect" style="width:100%;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--surface);color:var(--text);font-size:16px">
+      <option value="speko">Speko</option>
+      <option value="gemini">Google Gemini</option>
+    </select>
+  </div>
   <textarea id="txt" placeholder="Type or paste your transcript..."></textarea>
   <button class="btn alt" id="autoPasteBtn">Add Auto Pasting</button>
   <button class="btn alt" id="voiceBtn">Voice: Puck</button>
@@ -255,7 +262,8 @@ $("dl").onclick = () => {
 </script>
 <script>
 const FALLBACK = ["Puck","Kore","Charon","Zephyr","Fenrir","Leda","Aoede","Orus","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"].map(n => ({ id: "google:" + n, name: n, sub: "google" }));
-let voices = FALLBACK.slice();
+let spekoVoices = FALLBACK.slice();
+let voices = spekoVoices.slice();
 let sel = voices[0];
 let blob = null, url = null, lastKey = null, ext = "mp3", downloadBlob = null;
 
@@ -512,6 +520,28 @@ $("voiceBtn").onclick = () => { $("panel").classList.add("on"); $("search").valu
 $("close").onclick = () => $("panel").classList.remove("on");
 $("search").oninput = renderList;
 
+$("providerSelect").addEventListener("change", () => {
+  const provider = $("providerSelect").value;
+
+  voices = provider === "gemini"
+    ? FALLBACK.slice()
+    : spekoVoices.slice();
+
+  sel = provider === "gemini"
+    ? voices.find(v => v.name.toLowerCase() === "puck") || voices[0]
+    : voices.find(v => v.name.toLowerCase() === "puck") || voices[0];
+
+  $("voiceBtn").textContent = "Voice: " + sel.name;
+  lastKey = null;
+  blob = null;
+  downloadBlob = null;
+  aud.pause();
+  $("player").classList.remove("on");
+  $("dl").style.display = "none";
+
+  if ($("panel").classList.contains("on")) renderList();
+});
+
 (async () => {
   try {
     const r = await fetch("/api/speko/tts/voices");
@@ -524,10 +554,14 @@ $("search").oninput = renderList;
       sub: [v.vendor || v.provider, v.language || v.locale, v.gender].filter(Boolean).join(" · ")
     }).filter(v => v.id);
     if (out.length > 3) {
-      voices = out;
-      const p = voices.find(v => (v.id + v.name).toLowerCase().includes("puck"));
-      sel = p || voices[0];
-      $("voiceBtn").textContent = "Voice: " + sel.name;
+      spekoVoices = out;
+
+      if ($("providerSelect").value === "speko") {
+        voices = spekoVoices.slice();
+        const p = voices.find(v => (v.id + v.name).toLowerCase().includes("puck"));
+        sel = p || voices[0];
+        $("voiceBtn").textContent = "Voice: " + sel.name;
+      }
     }
   } catch (e) {}
 })();
@@ -795,19 +829,35 @@ $("autoPasteBtn").onclick = async () => {
 $("gen").onclick = async () => {
   const text = $("txt").value.trim();
   if (!text) return alert("Enter a transcript first.");
-  const key = text + "|" + sel.id + "|" + JSON.stringify(settings);
+  const provider = $("providerSelect").value;
+  const key = provider + "|" + text + "|" + sel.id + "|" + JSON.stringify(settings);
   if (blob && key === lastKey) { $("player").classList.add("on"); return; }
 
   const btn = $("gen");
   btn.disabled = true; btn.textContent = "Generating...";
   $("player").classList.remove("on"); $("dl").style.display = "none"; aud.pause();
   try {
-    const res = await fetch("/api/speko/synthesize", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: text, intent: { language: "en" }, voice: sel.id })
-    });
-    if (!res.ok) throw new Error("Speko " + res.status + ": " + (await res.text()).slice(0, 250));
+    const isGemini = provider === "gemini";
+
+    const res = await fetch(
+      isGemini ? "/api/gemini/tts" : "/api/speko/synthesize",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          isGemini
+            ? { text: text, voice: sel.name }
+            : { text: text, intent: { language: "en" }, voice: sel.id }
+        )
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error(
+        (isGemini ? "Gemini " : "Speko ") +
+        res.status + ": " + (await res.text()).slice(0, 350)
+      );
+    }
     const ct = res.headers.get("content-type") || "";
     if (ct.includes("html")) throw new Error("Speko returned a web page instead of audio (wrong SPEKO_BASE address)");
     let buf;

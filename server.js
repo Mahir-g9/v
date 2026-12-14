@@ -10,6 +10,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const SPEKO_BASE = (process.env.SPEKO_BASE || "https://api.speko.dev/v1").replace(/^https?:\/\/router\.speko\.dev(?:\/v1)?\/?$/i, "https://api.speko.dev/v1").replace(/\/+$/, "");
 const KEY = process.env.SPEKO_API_KEY || "";
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 
 app.use(cors());
 
@@ -64,6 +65,95 @@ async function convertToMp3(input) {
     await rm(dir, { recursive: true, force: true });
   }
 }
+
+const GEMINI_VOICES = new Set([
+  "Achernar", "Achird", "Algenib", "Algieba", "Alnilam",
+  "Aoede", "Autonoe", "Callirrhoe", "Charon", "Despina",
+  "Enceladus", "Erinome", "Fenrir", "Gacrux", "Iapetus",
+  "Kore", "Laomedeia", "Leda", "Orus", "Puck",
+  "Pulcherrima", "Rasalgethi", "Sadachbia", "Sadaltager",
+  "Schedar", "Sulafat", "Umbriel", "Vindemiatrix",
+  "Zephyr", "Zubenelgenubi"
+]);
+
+app.post("/api/gemini/tts", express.json({ limit: "1mb" }), async (req, res) => {
+  if (!GEMINI_API_KEY) {
+    return res.status(503).json({ error: "GEMINI_API_KEY is not configured on Render." });
+  }
+
+  const text = typeof req.body?.text === "string" ? req.body.text.trim() : "";
+  const voice = GEMINI_VOICES.has(req.body?.voice) ? req.body.voice : "Puck";
+
+  if (!text) {
+    return res.status(400).json({ error: "Text is required." });
+  }
+
+  if (text.length > 30000) {
+    return res.status(400).json({ error: "Text is too long for one request." });
+  }
+
+  try {
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": GEMINI_API_KEY
+        },
+        body: JSON.stringify({
+          model: "gemini-3.8-flash-tts",
+          input: [{
+            type: "user_input",
+            content: [{
+              type: "text",
+              text: text
+            }]
+          }],
+          response_format: { type: "audio" },
+          generation_config: {
+            speech_config: [{ voice: voice }]
+          }
+        })
+      }
+    );
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      return res.status(response.status).json({
+        error: "Gemini TTS request failed.",
+        detail: result.error?.message || JSON.stringify(result).slice(0, 1200)
+      });
+    }
+
+    const audioBlock = [...(result.steps || [])]
+      .reverse()
+      .filter(step => step.type === "model_output")
+      .flatMap(step => step.content || [])
+      .find(part => part.type === "audio" && part.data);
+
+    const audioBase64 = result.output_audio?.data || audioBlock?.data;
+
+    if (!audioBase64) {
+      return res.status(502).json({
+        error: "Gemini returned no audio.",
+        detail: JSON.stringify(result).slice(0, 1200)
+      });
+    }
+
+    res.set("Content-Type", "audio/wav");
+    res.set("Cache-Control", "no-store");
+    return res.send(Buffer.from(audioBase64, "base64"));
+
+  } catch (error) {
+    console.error("Gemini TTS error:", error);
+    return res.status(502).json({
+      error: "Gemini TTS connection failed.",
+      detail: String(error.message || error)
+    });
+  }
+});
 
 app.all("/api/speko/*", express.raw({ type: "*/*", limit: "25mb" }), async (req, res) => {
   const target = SPEKO_BASE + req.originalUrl.replace(/^\/api\/speko/, "");
