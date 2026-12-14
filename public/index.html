@@ -179,7 +179,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 </style>
 </head>
 <body>
-<div id="version-mark">v1.19.14.12.26</div>
+<div id="version-mark">v1.20.14.12.26</div>
 
 <div class="box">
   <button id="themeBtn" type="button">Appearance: System</button>
@@ -1170,9 +1170,30 @@ $("dl").onclick = () => {
       });
     }
 
-    function playVoiceData(v) {
-      const a = new Audio("data:" + (v.mime || "audio/webm") + ";base64," + v.data);
-      a.play().catch(() => {});
+    let sharedAudio = null;
+    let playingId = null;
+
+    function setPlayBtnStates() {
+      document.querySelectorAll("#cloneAlbum .cvBtn.play").forEach(b => {
+        b.textContent = (playingId && b.dataset.voiceId === playingId) ? "\u23F8" : "\u25B6";
+      });
+    }
+
+    function playVoiceData(v, btn) {
+      if (!sharedAudio) {
+        sharedAudio = new Audio();
+        sharedAudio.onended = () => { playingId = null; setPlayBtnStates(); };
+        sharedAudio.onpause = () => { playingId = null; setPlayBtnStates(); };
+      }
+      if (playingId === v.id && !sharedAudio.paused) {
+        sharedAudio.pause();
+        return;
+      }
+      sharedAudio.pause();
+      sharedAudio.src = "data:" + (v.mime || "audio/webm") + ";base64," + v.data;
+      playingId = v.id;
+      sharedAudio.play().catch(() => { playingId = null; setPlayBtnStates(); });
+      setPlayBtnStates();
     }
 
     async function addVoice(name, blob) {
@@ -1217,7 +1238,8 @@ $("dl").onclick = () => {
         playBtn.className = "cvBtn play";
         playBtn.textContent = "\u25B6";
         playBtn.title = "Play";
-        playBtn.onclick = () => playVoiceData(v);
+        playBtn.dataset.voiceId = v.id;
+        playBtn.onclick = () => playVoiceData(v, playBtn);
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "cvBtn del";
