@@ -1,479 +1,170 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Cinematic Renderer + AI Voice</title>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
-
-        :root {
-            --bg: #0f172a;
-            --panel: #1e293b;
-            --accent: #3b82f6;
-            --text: #f8fafc;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', system-ui, sans-serif; }
-        body { background: var(--bg); color: var(--text); overflow: hidden; width: 100vw; height: 100vh; }
-        
-        /* --- FLAT UI (NO SHADOWS/GLOWS) --- */
-        .screen {
-            position: absolute; inset: 0; display: flex; flex-direction: column;
-            align-items: center; justify-content: center; z-index: 10;
-            background: var(--bg); padding: 20px;
-        }
-        .hidden { display: none !important; }
-
-        .btn {
-            background: var(--accent); color: white; border: 2px solid transparent;
-            padding: 16px 32px; font-size: 16px; font-weight: 800;
-            border-radius: 25px; cursor: pointer;
-            transition: transform 0.1s, background 0.2s;
-            display: flex; align-items: center; justify-content: center;
-        }
-        .btn:active { transform: scale(0.95); background: #2563eb; }
-        .btn-download { background: #10b981; margin-top: 16px; width: 100%; }
-        .btn-download:active { background: #059669; }
-
-        /* --- SETUP SCREEN --- */
-        .setup-container { width: 100%; max-width: 600px; display: flex; flex-direction: column; gap: 16px; }
-        h2 { font-size: 24px; font-weight: 800; text-align: center; margin-bottom: 10px; }
-        
-        textarea {
-            width: 100%; height: 150px; background: var(--panel); border: 2px solid #334155;
-            border-radius: 25px; color: white; padding: 16px; font-size: 14px; font-family: monospace; resize: none; outline: none;
-        }
-        textarea:focus { border-color: var(--accent); }
-        textarea.short { height: 80px; }
-
-        .control-header { display: flex; justify-content: space-between; font-size: 14px; color: #94a3b8; font-weight: 600; margin-bottom: 8px; padding: 0 10px; }
-        
-        /* Slider */
-        input[type=range] { -webkit-appearance: none; width: 100%; background: transparent; height: 30px; }
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none; height: 24px; width: 24px; border-radius: 50%;
-            background: #fff; cursor: pointer; margin-top: -9px;
-        }
-        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 6px; background: #334155; border-radius: 3px; }
-
-        /* Number Input */
-        .pitch-input-wrapper { display: flex; align-items: center; background: var(--panel); border-radius: 25px; padding: 12px 16px; border: 2px solid #334155; }
-        .pitch-input-wrapper input { background: transparent; border: none; color: white; font-size: 18px; font-weight: 800; width: 100%; outline: none; text-align: center; }
-
-        /* --- RECORD SCREEN --- */
-        #record-screen { background: #000; z-index: 50; display: block; padding: 0; }
-        #iframe-container { width: 100%; height: 100%; border: none; display: block; }
-        
-        /* Transparent overlay to catch double-clicks */
-        #click-overlay { position: absolute; inset: 0; z-index: 60; background: transparent; }
-        
-        /* The End Div */
-        #end-div {
-            display: none;
-            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
-            background: #000000; color: #ff0000; 
-            border: 2px solid #ff0000; border-radius: 25px;
-            padding: 20px 60px; font-size: 32px; font-weight: 800; letter-spacing: 2px;
-            z-index: 70; cursor: pointer;
-        }
-        #end-div:active { transform: translate(-50%, -50%) scale(0.95); }
-
-        /* --- AUDIO PANEL --- */
-        #audio-panel { background: var(--bg); z-index: 80; display: flex; flex-direction: column; }
-        .audio-box { width: 100%; max-width: 500px; display: flex; flex-direction: column; gap: 16px; }
-
-        /* Player UI */
-        #player-ui { display: none; align-items: center; gap: 16px; background: var(--panel); padding: 16px; border-radius: 25px; border: 2px solid #334155; }
-        #player-ui.active { display: flex; }
-        
-        .play-btn { width: 44px; height: 44px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 16px; border: none; color: white; flex-shrink: 0; }
-        .play-btn:active { transform: scale(0.9); }
-        
-        .timeline { flex-grow: 1; height: 6px; background: #334155; border-radius: 3px; position: relative; overflow: hidden; cursor: pointer; }
-        .timeline-progress { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--accent); border-radius: 3px; }
-
-        .spinner { display: none; width: 18px; height: 18px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 1s linear infinite; margin-right: 10px; }
-        @keyframes spin { to { transform: rotate(360deg); } }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Voice Generator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+body{background:#0f172a;color:#f8fafc;min-height:100vh;display:flex;justify-content:center;padding:20px}
+.box{width:100%;max-width:520px;display:flex;flex-direction:column;gap:14px}
+h2{text-align:center;font-size:24px;font-weight:800;margin:6px 0}
+textarea,input[type=text]{width:100%;background:#1e293b;border:2px solid #334155;border-radius:20px;color:#fff;padding:14px;font-size:15px;outline:none}
+textarea{height:170px;resize:none}
+.btn{background:#3b82f6;color:#fff;border:none;border-radius:25px;padding:15px 24px;font-size:16px;font-weight:800;cursor:pointer;width:100%}
+.btn:active{transform:scale(.97)}
+.btn.alt{background:#1e293b;border:2px solid #334155}
+.btn.green{background:#10b981}
+.btn:disabled{opacity:.6}
+#player{display:none;align-items:center;gap:14px;background:#1e293b;border:2px solid #334155;border-radius:25px;padding:14px}
+#player.on{display:flex}
+#play{width:44px;height:44px;border-radius:50%;border:none;background:#3b82f6;color:#fff;font-size:16px;cursor:pointer;flex-shrink:0}
+#seek{flex:1;width:100%}
+#time{font-size:12px;color:#94a3b8;min-width:78px;text-align:right}
+#panel{position:fixed;inset:0;background:#0f172a;z-index:10;display:none;flex-direction:column;gap:12px;padding:20px;max-width:520px;margin:0 auto}
+#panel.on{display:flex}
+#list{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.v{background:#1e293b;border:2px solid #334155;border-radius:18px;padding:14px;font-weight:700;cursor:pointer;display:flex;justify-content:space-between}
+.v small{color:#94a3b8;font-weight:400}
+.v.sel{border-color:#3b82f6}
+</style>
 </head>
 <body>
+<div class="box">
+  <h2>AI Voice Generator</h2>
+  <textarea id="txt" placeholder="Type or paste your transcript..."></textarea>
+  <button class="btn alt" id="voiceBtn">Voice: Puck</button>
+  <button class="btn" id="gen">Generate Voice</button>
+  <div id="player">
+    <button id="play">&#9654;</button>
+    <input type="range" id="seek" min="0" max="100" step="0.01" value="0">
+    <span id="time">0:00 / 0:00</span>
+  </div>
+  <button class="btn green" id="dl" style="display:none">Download Audio</button>
+</div>
 
-    <!-- 1. SETUP SCREEN -->
-    <div id="setup-screen" class="screen">
-        <div class="setup-container">
-            <h2>Video Setup</h2>
-            
-            <div class="control-group">
-                <div class="control-header"><span>HTML Code</span><button id="paste-btn" style="background:#3b82f6;color:#fff;border:none;border-radius:15px;padding:4px 14px;font-weight:800;cursor:pointer">Paste</button></div>
-                <textarea id="html-input" placeholder="Paste your Three.js code here..."></textarea>
-            </div>
+<div id="panel">
+  <input type="text" id="search" placeholder="Search voices...">
+  <div id="list"></div>
+  <button class="btn alt" id="close">Close</button>
+</div>
+<audio id="aud"></audio>
 
-            <div class="control-group">
-                <div class="control-header"><span>Transcript</span></div>
-                <textarea id="transcript" class="short">Welcome to the gallery. Here we have the starter rigs. Notice the details. Every face tells a story.</textarea>
-            </div>
+<script>
+const FALLBACK = ["Puck","Kore","Charon","Zephyr","Fenrir","Leda","Aoede","Orus","Callirrhoe","Autonoe","Enceladus","Iapetus","Umbriel","Algieba","Despina","Erinome","Algenib","Rasalgethi","Laomedeia","Achernar","Alnilam","Schedar","Gacrux","Pulcherrima","Achird","Zubenelgenubi","Vindemiatrix","Sadachbia","Sadaltager","Sulafat"].map(n => ({ id: "google:" + n, name: n, sub: "google" }));
+let voices = FALLBACK.slice();
+let sel = voices[0];
+let blob = null, url = null, lastKey = null, ext = "wav";
 
-            <div class="control-group">
-                <div class="control-header"><span>Pitch</span><span id="pitch-label">1.35x</span></div>
-                <input type="range" id="pitch-slider" min="1" max="2" step="0.05" value="1.35">
-            </div>
+const $ = id => document.getElementById(id);
+const aud = $("aud"), play = $("play"), seek = $("seek"), time = $("time");
 
-            <button class="btn" id="start-btn" style="width: 100%; margin-top: 10px;">Start Recording</button>
-        </div>
-    </div>
+function fmt(s){ s = Math.max(0, s || 0); return Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0"); }
 
-    <!-- 2. RECORD SCREEN -->
-    <div id="record-screen" class="screen hidden">
-        <iframe id="iframe-container"></iframe>
-        <div id="click-overlay"></div>
-        <div id="end-div">END</div>
-    </div>
+function renderList(){
+  const q = $("search").value.trim().toLowerCase();
+  const list = $("list");
+  list.innerHTML = "";
+  voices.filter(v => (v.name + " " + v.id + " " + v.sub).toLowerCase().includes(q)).forEach(v => {
+    const d = document.createElement("div");
+    d.className = "v" + (v.id === sel.id ? " sel" : "");
+    d.innerHTML = "<span></span><small></small>";
+    d.firstChild.textContent = v.name;
+    d.lastChild.textContent = v.sub;
+    d.onclick = () => { sel = v; $("voiceBtn").textContent = "Voice: " + v.name; $("panel").classList.remove("on"); };
+    list.appendChild(d);
+  });
+}
 
-    <!-- 3. AUDIO PANEL -->
-    <div id="audio-panel" class="screen hidden">
-        <div class="audio-box">
-            <h2>Voiceover Studio</h2>
-            
-            <div class="control-group">
-                <div class="control-header"><span>Exact Pitch</span></div>
-                <div class="pitch-input-wrapper">
-                    <input type="number" id="pitch-input" min="1" max="2" step="0.05" value="1.35">
-                    <span style="color: #64748b; font-weight: 800;">x</span>
-                </div>
-            </div>
+$("voiceBtn").onclick = () => { $("panel").classList.add("on"); $("search").value = ""; renderList(); };
+$("close").onclick = () => $("panel").classList.remove("on");
+$("search").oninput = renderList;
 
-            <button class="btn" id="generate-btn">
-                <span class="spinner" id="gen-spinner"></span>
-                <span id="gen-text">Generate Voice</span>
-            </button>
+(async () => {
+  try {
+    const r = await fetch("/api/speko/voices");
+    if (!r.ok) return;
+    const j = await r.json();
+    const arr = Array.isArray(j) ? j : (j.voices || j.data || []);
+    const out = arr.map(v => typeof v === "string" ? { id: v, name: v, sub: "" } : {
+      id: v.id || v.voice || v.name,
+      name: v.name || v.display_name || v.id,
+      sub: [v.vendor || v.provider, v.language || v.locale, v.gender].filter(Boolean).join(" · ")
+    }).filter(v => v.id);
+    if (out.length > 3) {
+      voices = out;
+      const p = voices.find(v => (v.id + v.name).toLowerCase().includes("puck"));
+      sel = p || voices[0];
+      $("voiceBtn").textContent = "Voice: " + sel.name;
+    }
+  } catch (e) {}
+})();
 
-            <div id="player-ui">
-                <button class="play-btn" id="play-btn">▶</button>
-                <input type="range" id="timeline" min="0" max="100" step="0.01" value="0" style="flex-grow:1">
-            </div>
+function toBlob(buf, ct){
+  const b = new Uint8Array(buf.slice(0, 4));
+  const s = String.fromCharCode(...b);
+  if (s === "RIFF") { ext = "wav"; return new Blob([buf], { type: "audio/wav" }); }
+  if (s.startsWith("ID3") || b[0] === 0xFF) { ext = "mp3"; return new Blob([buf], { type: "audio/mpeg" }); }
+  ext = "wav";
+  return pcmToWav(buf);
+}
 
-            <button class="btn btn-download" id="download-btn" style="display: none;">
-                ⬇️ Download Audio
-            </button>
-        </div>
-    </div>
+function pcmToWav(pcm, rate = 24000){
+  const buf = new ArrayBuffer(44 + pcm.byteLength), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0,"RIFF"); v.setUint32(4, 36 + pcm.byteLength, true); w(8,"WAVE"); w(12,"fmt ");
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,rate,true); v.setUint32(28,rate*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,"data"); v.setUint32(40, pcm.byteLength, true);
+  new Uint8Array(buf, 44).set(new Uint8Array(pcm));
+  return new Blob([buf], { type: "audio/wav" });
+}
 
-    <audio id="audio-element"></audio>
+$("gen").onclick = async () => {
+  const text = $("txt").value.trim();
+  if (!text) return alert("Enter a transcript first.");
+  const key = text + "|" + sel.id;
+  if (blob && key === lastKey) { $("player").classList.add("on"); return; }
 
-    <script>
-        // --- SETUP LOGIC ---
-        let wakeLock = null;
-        let isPlaying = false;
-        let startTime = 0;
-        const TOTAL_SECONDS = 15;
-        
-        // This is the placeholder GitHub Actions will replace
-        const SPEKO_KEY = "__SPEKO_API_KEY__"; 
+  const btn = $("gen");
+  btn.disabled = true; btn.textContent = "Generating...";
+  $("player").classList.remove("on"); $("dl").style.display = "none"; aud.pause();
+  try {
+    const res = await fetch("/api/speko/audio/speech", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: "auto", input: text, voice: sel.id, response_format: "wav" })
+    });
+    if (!res.ok) throw new Error("Speko " + res.status + ": " + (await res.text()).slice(0, 250));
+    const ct = res.headers.get("content-type") || "";
+    let buf;
+    if (ct.includes("json")) {
+      const j = await res.json();
+      const b64 = j.audio || j.audio_base64 || j.data;
+      if (b64) { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); buf = u.buffer; }
+      else if (j.url || j.audio_url) buf = await (await fetch(j.url || j.audio_url)).arrayBuffer();
+      else throw new Error("No audio in response: " + JSON.stringify(j).slice(0, 200));
+    } else buf = await res.arrayBuffer();
 
-        const defaultHtml = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-        <meta charset="utf-8">
-        <style> body { margin: 0; overflow: hidden; background: #87ceeb; } </style>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>
-        <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"><\/script>
-        </head>
-        <body>
-        <script>
-            const scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x87ceeb);
-            scene.fog = new THREE.Fog(0x87ceeb, 25, 60);
-            const camera = new THREE.PerspectiveCamera(50, 1080 / 1920, 0.1, 1000);
-            const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.shadowMap.enabled = true;
-            document.body.appendChild(renderer.domElement);
+    blob = toBlob(buf, ct);
+    if (url) URL.revokeObjectURL(url);
+    url = URL.createObjectURL(blob);
+    aud.src = url;
+    await new Promise((ok, no) => { aud.onloadedmetadata = ok; aud.onerror = () => no(new Error("Audio could not be decoded")); });
+    seek.max = aud.duration; seek.value = 0;
+    time.textContent = "0:00 / " + fmt(aud.duration);
+    lastKey = key;
+    $("player").classList.add("on"); $("dl").style.display = "block";
+  } catch (e) { alert("Failed: " + e.message); }
+  btn.disabled = false; btn.textContent = "Generate Voice";
+};
 
-            scene.add(new THREE.AmbientLight(0xffffff, 0.5));
-            const sunLight = new THREE.DirectionalLight(0xffffff, 1.2);
-            sunLight.position.set(20, 30, 20);
-            sunLight.castShadow = true;
-            scene.add(sunLight);
-
-            const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x4caf50 }));
-            ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-
-            const sun = new THREE.Mesh(new THREE.SphereGeometry(3, 32, 32), new THREE.MeshBasicMaterial({ color: 0xffff66 }));
-            sun.position.set(20, 35, -30); scene.add(sun);
-
-            const basePath = 'https://cdn.jsdelivr.net/gh/Mahir-g9/mp4@main/assets/Glb/';
-            const facePath = 'https://cdn.jsdelivr.net/gh/Mahir-g9/mp4@main/assets/Roblox%20HD%20Faces/';
-            const characters = [
-                { model: 'Starter_Man_Rig.glb', face: 'Epic%20Face.png', x: -21 },
-                { model: 'Starter_Woman_Rig.glb', face: 'Chill.png', x: -15 },
-                { model: 'Starter_Boy_Rig.glb', face: 'Tired%20Face.png', x: -9 },
-                { model: 'Starter_Blocky_Rig.glb', face: 'RAWR!.png', x: -3 },
-                { model: 'Starter_2.0_Rig.glb', face: 'Awesome%20Face.png', x: 3 },
-                { model: 'Starter_Girl_Rig.glb', face: 'Smiling%20Girl.png', x: 9 },
-                { model: 'Starter_Superhero_Rig.glb', face: 'Epic%20Face.png', x: 15 },
-                { model: '../../roblox_r6_rigged.glb', face: 'Man%20Face.png', x: 21 }
-            ];
-
-            const loader = new THREE.GLTFLoader();
-            const textureLoader = new THREE.TextureLoader();
-            characters.forEach((item) => {
-                const modelUrl = item.model.includes('../') ? 'https://cdn.jsdelivr.net/gh/Mahir-g9/mp4@main/assets/roblox_r6_rigged.glb' : basePath + item.model;
-                loader.load(modelUrl, (gltf) => {
-                    const model = gltf.scene;
-                    model.position.set(item.x, 0, 0);
-                    model.traverse((child) => { if (child.isMesh) { child.castShadow = true; child.receiveShadow = true; }});
-                    textureLoader.load(facePath + item.face, (texture) => {
-                        let applied = false;
-                        model.traverse((child) => {
-                            if (child.isMesh && (child.name.toLowerCase().includes('head') || child.name.toLowerCase().includes('face'))) {
-                                child.material = new THREE.MeshBasicMaterial({ map: texture }); applied = true;
-                            }
-                        });
-                        if (!applied) {
-                            const faceMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: texture, transparent: true }));
-                            faceMesh.position.set(0, 4.5, 0); model.add(faceMesh);
-                        }
-                    });
-                    scene.add(model);
-                });
-            });
-
-            window.seek = function(t) {
-                const progress = Math.min(1, Math.max(0, t / 15)); 
-                const camX = -30 + (progress * 60); 
-                camera.position.x = camX;
-                camera.position.y = 5 + Math.sin(t * 2) * 0.5; 
-                camera.position.z = 24; 
-                camera.lookAt(camX, 3, 0);
-                renderer.render(scene, camera);
-                return new Promise(resolve => requestAnimationFrame(resolve));
-            };
-            window.seek(0);
-        <\/script>
-        </body>
-        </html>
-        `;
-
-        document.getElementById('html-input').value = defaultHtml;
-
-        const pitchSlider = document.getElementById('pitch-slider');
-        const pitchInput = document.getElementById('pitch-input');
-        const pitchLabel = document.getElementById('pitch-label');
-
-        function updatePitch(val) {
-            val = Math.min(2, Math.max(1, parseFloat(val) || 1));
-            pitchSlider.value = val;
-            pitchInput.value = val;
-            pitchLabel.innerText = val.toFixed(2) + 'x';
-        }
-        pitchSlider.addEventListener('input', (e) => updatePitch(e.target.value));
-        pitchInput.addEventListener('change', (e) => updatePitch(e.target.value));
-
-        // --- START RECORDING ---
-        document.getElementById('start-btn').addEventListener('click', async () => {
-            const htmlContent = document.getElementById('html-input').value;
-            const frame = document.getElementById('iframe-container');
-            frame.removeAttribute('src');
-
-            document.getElementById('setup-screen').classList.add('hidden');
-            document.getElementById('record-screen').classList.remove('hidden');
-            document.getElementById('end-div').style.display = 'none';
-
-            try { if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); } catch(e){}
-            try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
-
-            const cd = document.createElement('div');
-            cd.style.cssText = 'position:absolute;inset:0;z-index:65;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font-size:40vw;font-weight:800;pointer-events:none';
-            document.getElementById('record-screen').appendChild(cd);
-            for (let n = 5; n >= 1; n--) {
-                cd.textContent = n;
-                await new Promise(r => setTimeout(r, 1000));
-            }
-            cd.remove();
-
-            const blob = new Blob([htmlContent], { type: 'text/html' });
-            frame.src = URL.createObjectURL(blob);
-            isPlaying = true;
-            startTime = performance.now();
-        });
-
-        // --- DOUBLE CLICK TO SHOW END DIV ---
-        document.getElementById('click-overlay').addEventListener('dblclick', () => {
-            document.getElementById('end-div').style.display = 'block';
-        });
-
-        // --- CLICK END DIV TO STOP ---
-        document.getElementById('end-div').addEventListener('click', () => {
-            isPlaying = false;
-            document.getElementById('record-screen').classList.add('hidden');
-            if (wakeLock !== null) { wakeLock.release().then(() => wakeLock = null); }
-            document.getElementById('audio-panel').classList.remove('hidden');
-        });
-
-        // --- AUDIO LOGIC & SPEKO API ---
-        const generateBtn = document.getElementById('generate-btn');
-        const genSpinner = document.getElementById('gen-spinner');
-        const genText = document.getElementById('gen-text');
-        const playerUi = document.getElementById('player-ui');
-        const playBtn = document.getElementById('play-btn');
-        
-        const timeline = document.getElementById('timeline');
-        const audioElement = document.getElementById('audio-element');
-        const downloadBtn = document.getElementById('download-btn');
-
-        let currentAudioUrl = null;
-
-        function pcmToWav(pcmData, sampleRate = 24000, numChannels = 1, bitsPerSample = 16) {
-            const buffer = new ArrayBuffer(44 + pcmData.byteLength);
-            const view = new DataView(buffer);
-            const writeString = (v, o, s) => { for (let i=0; i<s.length; i++) v.setUint8(o+i, s.charCodeAt(i)); };
-            writeString(view, 0, 'RIFF');
-            view.setUint32(4, 36 + pcmData.byteLength, true);
-            writeString(view, 8, 'WAVE');
-            writeString(view, 12, 'fmt ');
-            view.setUint32(16, 16, true);
-            view.setUint16(20, 1, true);
-            view.setUint16(22, numChannels, true);
-            view.setUint32(24, sampleRate, true);
-            view.setUint32(28, sampleRate * numChannels * bitsPerSample / 8, true);
-            view.setUint16(32, numChannels * bitsPerSample / 8, true);
-            view.setUint16(34, bitsPerSample, true);
-            writeString(view, 36, 'data');
-            view.setUint32(40, pcmData.byteLength, true);
-            new Uint8Array(buffer, 44).set(new Uint8Array(pcmData));
-            return new Blob([view], { type: 'audio/wav' });
-        }
-
-        let lastKey = null, captions = [], curBlob = null, curExt = 'wav', curSrt = '';
-        const capBox = document.createElement('div');
-        capBox.style.cssText = 'min-height:48px;text-align:center;font-weight:800;font-size:18px;padding:8px';
-        playerUi.parentNode.insertBefore(capBox, playerUi);
-        const srtBtn = document.createElement('button');
-        srtBtn.className = 'btn btn-download';
-        srtBtn.style.cssText = 'display:none;background:#8b5cf6';
-        srtBtn.textContent = '⬇️ Download Captions (.srt)';
-        downloadBtn.after(srtBtn);
-
-        const srtTime = (s) => { const ms = Math.round(s * 1000), p = (n, l) => String(n).padStart(l, '0');
-            return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
-
-        function buildCaptions(text, dur) {
-            const chunks = []; let cur = [];
-            text.split(/\s+/).filter(Boolean).forEach(w => {
-                cur.push(w);
-                if (cur.length >= 4 || /[.!?,;:]$/.test(w)) { chunks.push(cur.join(' ')); cur = []; }
-            });
-            if (cur.length) chunks.push(cur.join(' '));
-            const total = chunks.reduce((a, c) => a + c.length, 0);
-            let t = 0;
-            return chunks.map(c => { const d = dur * c.length / total; const o = { text: c, start: t, end: t + d }; t += d; return o; });
-        }
-
-        function toBlob(buf, ct) {
-            const b = new Uint8Array(buf.slice(0, 4));
-            const str = String.fromCharCode(...b);
-            if (str === 'RIFF') { curExt = 'wav'; return new Blob([buf], { type: 'audio/wav' }); }
-            if (str.startsWith('ID3') || b[0] === 0xFF) { curExt = 'mp3'; return new Blob([buf], { type: 'audio/mpeg' }); }
-            if (ct && ct.includes('audio/') && !ct.includes('pcm') && !ct.includes('L16')) { curExt = 'wav'; return new Blob([buf], { type: ct }); }
-            curExt = 'wav';
-            return pcmToWav(buf);
-        }
-
-        function showPlayer() {
-            playerUi.classList.add('active');
-            downloadBtn.style.display = 'flex';
-            srtBtn.style.display = 'flex';
-        }
-
-        generateBtn.addEventListener('click', async () => {
-            const text = document.getElementById('transcript').value.trim();
-            if (!text) return alert("Please enter a script.");
-            const speed = parseFloat(pitchInput.value);
-            const key = text + '|' + speed;
-
-            if (curBlob && key === lastKey) { showPlayer(); return; }
-
-            generateBtn.disabled = true;
-            genSpinner.style.display = 'inline-block';
-            genText.innerText = 'Generating...';
-            playerUi.classList.remove('active');
-            downloadBtn.style.display = 'none';
-            srtBtn.style.display = 'none';
-            audioElement.pause();
-
-            try {
-                const res = await fetch('/api/speko/synthesize', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ text: text, intent: { language: "en-US" }, voice: "google:Puck", speed: speed })
-                });
-                if (!res.ok) throw new Error('Speko ' + res.status + ': ' + (await res.text()).slice(0, 200));
-
-                const ct = res.headers.get('content-type') || '';
-                let buf;
-                if (ct.includes('json')) {
-                    const j = await res.json();
-                    const b64 = j.audio || j.audio_base64 || j.data || (j.output && j.output.audio);
-                    const url = j.url || j.audio_url;
-                    if (b64) {
-                        const bin = atob(b64), u = new Uint8Array(bin.length);
-                        for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
-                        buf = u.buffer;
-                    } else if (url) {
-                        buf = await (await fetch(url)).arrayBuffer();
-                    } else throw new Error('No audio in response: ' + JSON.stringify(j).slice(0, 200));
-                } else {
-                    buf = await res.arrayBuffer();
-                }
-
-                curBlob = toBlob(buf, ct);
-                if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
-                currentAudioUrl = URL.createObjectURL(curBlob);
-                audioElement.src = currentAudioUrl;
-                await new Promise((ok, no) => { audioElement.onloadedmetadata = ok; audioElement.onerror = () => no(new Error('Audio could not be decoded')); });
-
-                const dur = audioElement.duration;
-                captions = buildCaptions(text, dur);
-                curSrt = captions.map((c, n) => (n + 1) + '\n' + srtTime(c.start) + ' --> ' + srtTime(c.end) + '\n' + c.text + '\n').join('\n');
-                timeline.max = dur;
-                timeline.value = 0;
-                capBox.textContent = captions[0] ? captions[0].text : '';
-                playBtn.textContent = '▶';
-                lastKey = key;
-                genText.innerText = 'Generate Voice';
-                showPlayer();
-            } catch (e) {
-                alert('Failed: ' + e.message);
-            } finally {
-                generateBtn.disabled = false;
-                genSpinner.style.display = 'none';
-                genText.innerText = 'Generate Voice';
-            }
-        });
-
-        playBtn.addEventListener('click', () => { audioElement.paused ? audioElement.play() : audioElement.pause(); });
-        audioElement.addEventListener('play', () => playBtn.textContent = '❚❚');
-        audioElement.addEventListener('pause', () => playBtn.textContent = '▶');
-        audioElement.addEventListener('ended', () => playBtn.textContent = '▶');
-        audioElement.addEventListener('timeupdate', () => {
-            const t = audioElement.currentTime;
-            timeline.value = t;
-            const c = captions.find(x => t >= x.start && t < x.end);
-            if (c) capBox.textContent = c.text;
-        });
-        timeline.addEventListener('input', () => { audioElement.currentTime = parseFloat(timeline.value); });
-
-        const save = (blob, name) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); };
-        downloadBtn.addEventListener('click', () => curBlob && save(curBlob, 'voiceover.' + curExt));
-        srtBtn.addEventListener('click', () => curSrt && save(new Blob([curSrt], { type: 'text/plain' }), 'captions.srt'));
-    
-        document.getElementById('paste-btn').addEventListener('click', async () => {
-            const ta = document.getElementById('html-input');
-            try { ta.value = await navigator.clipboard.readText(); }
-            catch (e) { ta.value = ''; ta.focus(); alert('Long-press the box and tap Paste'); }
-        });
-    </script>
+play.onclick = () => aud.paused ? aud.play() : aud.pause();
+aud.onplay = () => play.innerHTML = "&#10074;&#10074;";
+aud.onpause = aud.onended = () => play.innerHTML = "&#9654;";
+aud.ontimeupdate = () => { seek.value = aud.currentTime; time.textContent = fmt(aud.currentTime) + " / " + fmt(aud.duration); };
+seek.oninput = () => { aud.currentTime = parseFloat(seek.value); };
+$("dl").onclick = () => { if (!blob) return; const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "voice." + ext; a.click(); };
+</script>
 </body>
 </html>
